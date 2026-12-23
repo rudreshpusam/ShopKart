@@ -1,0 +1,155 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Roboto', sans-serif;
+  background: #f1f3f6;
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+/* ====== NAVBAR - MAKE SMALLER ====== */
+.navbar-top {
+  font-size: 10px !important;
+  padding: 2px 0 !important;
+}
+
+.navbar-main {
+  height: 48px !important;
+}
+
+.navbar-main .flex {
+  height: 48px !important;
+}
+
+.navbar-main .text-2xl {
+  font-size: 1.1rem !important;
+}
+
+.navbar-main input {
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  height: 30px !important;
+}
+
+.nav-login-btn {
+  padding: 3px 14px !important;
+  font-size: 12px !important;
+}
+
+.nav-icon-btn {
+  padding: 2px 4px !important;
+  font-size: 11px !important;
+}
+
+.nav-icon-btn svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.cart-badge {
+  font-size: 9px !important;
+  min-width: 15px !important;
+  height: 15px !important;
+  top: -4px !important;
+  right: -6px !important;
+}
+
+.navbar-categories {
+  font-size: 11px !important;
+  padding: 4px 0 !important;
+}
+
+.category-link {
+  font-size: 11px !important;
+  padding: 2px 6px !important;
+}
+
+/* ====== PRODUCT GRID FIX ====== */
+.products-grid,
+.grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 16px !important;
+}
+
+@media (max-width: 1024px) {
+  .products-grid,
+  .grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .products-grid,
+  .grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+}
+
+/* ====== BUTTON ALIGNMENT ====== */
+button,
+.btn,
+[type="button"],
+[type="submit"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 6px !important;
+}
+
+/* ====== PAGE WIDTH FIX ====== */
+.container {
+  max-width: 100% !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  margin: 0 auto !important;
+}
+
+@media (min-width: 1280px) {
+  .container {
+    max-width: 1200px !important;
+  }
+}
+
+/* ====== RESPONSIVE FIXES ====== */
+@media (max-width: 640px) {
+  .container {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  
+  h1 { font-size: 1.2rem !important; }
+  h2 { font-size: 1rem !important; }
+  
+  .p-8 { padding: 10px !important; }
+  .py-8 { padding-top: 10px !important; padding-bottom: 10px !important; }
+  
+  .products-grid,
+  .grid {
+    grid-template-columns: repeat(1, 1fr) !important;
+  }
+  
+  .hidden-mobile {
+    display: none !important;
+  }
+}
+
+/* ====== SCROLLBAR ====== */
+::-webkit-scrollbar {
+  width: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 3px;
+}
