@@ -13,6 +13,7 @@ import com.flipkart.model.Product;
 import com.flipkart.model.Role;
 import com.flipkart.model.User;
 import com.flipkart.repository.AddressRepository;
+import com.flipkart.repository.OrderRepository;
 import com.flipkart.repository.ProductRepository;
 import com.flipkart.repository.RoleRepository;
 import com.flipkart.repository.UserRepository;
@@ -43,6 +44,7 @@ import static org.mockito.Mockito.verify;
 class OrderServiceTest {
 
     @Autowired private OrderService orderService;
+    @Autowired private OrderRepository orderRepository;
     @Autowired private CartService cartService;
     @Autowired private ProductRepository productRepository;
     @Autowired private UserRepository userRepository;
@@ -124,6 +126,19 @@ class OrderServiceTest {
         assertThatThrownBy(() -> orderService.createOrder(orderRequest()))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("empty");
         assertThat(stock()).isEqualTo(3);
+    }
+
+    @Test
+    void expectedDeliveryDateIsStoredWithTheOrder() {
+        addToCart(1);
+        OrderRequest request = orderRequest();
+        request.setDeliveryPreference("EXPRESS");
+
+        var order = orderService.createOrder(request);
+
+        assertThat(order.getExpectedDeliveryDate()).isEqualTo(order.getOrderDate().toLocalDate().plusDays(2));
+        assertThat(orderRepository.findById(order.getId()).orElseThrow().getExpectedDeliveryDate())
+                .isEqualTo(order.getExpectedDeliveryDate());
     }
 
     @Test

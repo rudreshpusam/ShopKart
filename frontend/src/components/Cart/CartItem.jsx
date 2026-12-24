@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { updateCartItem, removeFromCart } from '../../redux/slices/cartSlice'
 import { FiMinus, FiPlus, FiTrash2 } from 'react-icons/fi'
 import toast from 'react-hot-toast'
+import ProductImage from '../ui/ProductImage'
+import { formatCurrency } from '../../utils/formatters'
 
 const CartItem = ({ item }) => {
   const dispatch = useDispatch()
@@ -19,7 +21,6 @@ const CartItem = ({ item }) => {
     }
     try {
       await dispatch(updateCartItem({ itemId: item.id, quantity: newQuantity })).unwrap()
-
     } catch (error) {
       toast.error(typeof error === 'string' ? error : 'Failed to update quantity')
     }
@@ -34,77 +35,38 @@ const CartItem = ({ item }) => {
     }
   }
 
+  const details = [item.size && `Size ${item.size}`, item.color].filter(Boolean).join(' · ')
+  const onSale = item.originalPrice > item.price
+
   return (
-    <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow">
-      <div className="flex items-center">
-        {/* Product Image */}
-        <div className="w-24 h-24 flex-shrink-0">
-          <img
-            src={item.productImage || 'https://placehold.co/100x100?text=No+Image'}
-            alt={item.productName}
-            className="w-full h-full object-contain"
-          />
+    <li className="flex gap-4 py-5 first:pt-0 last:pb-0 sm:gap-6">
+      <Link to={`/product/${item.productId}`} className="h-24 w-24 shrink-0 overflow-hidden rounded-xl sm:h-32 sm:w-32" tabIndex={-1} aria-hidden="true">
+        <ProductImage src={item.productImage} name={item.productName} />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <Link to={`/product/${item.productId}`} className="line-clamp-2 font-semibold text-ink-900 hover:text-brand-600">{item.productName}</Link>
+            {details && <p className="mt-0.5 text-sm text-ink-500">{details}</p>}
+            {item.stockAvailable < 5 && <p className="mt-1 text-xs font-semibold text-accent-700">Only {item.stockAvailable} left</p>}
+          </div>
+          <div className="shrink-0 sm:text-right">
+            <p className="font-display text-lg font-extrabold text-ink-900">{formatCurrency(item.totalPrice)}</p>
+            <p className="text-xs text-ink-500">
+              {formatCurrency(item.price)} each{onSale && <span className="ml-1.5 font-semibold text-accent-600">{Math.round((1 - item.price / item.originalPrice) * 100)}% off</span>}
+            </p>
+          </div>
         </div>
-
-        {/* Product Details */}
-        <div className="flex-1 ml-4">
-          <div className="flex justify-between">
-            <div>
-              <Link to={`/product/${item.productId}`} className="text-lg font-semibold text-gray-800 hover:text-blue-600">{item.productName}</Link>
-              {item.size && (
-                <p className="text-sm text-gray-500">Size: {item.size}</p>
-              )}
-              {item.color && (
-                <p className="text-sm text-gray-500">Color: {item.color}</p>
-              )}
-            </div>
-            <div className="text-right">
-              <p className="text-xl font-bold text-gray-800">₹{item.totalPrice?.toLocaleString('en-IN')}</p>
-              <p className="text-sm text-gray-500">₹{item.price?.toLocaleString('en-IN')} per item</p>
-              {item.originalPrice > item.price && (
-                <p className="text-sm text-green-600 font-semibold">
-                  {Math.round((1 - item.price/item.originalPrice) * 100)}% off
-                </p>
-              )}
-            </div>
+        <div className="mt-auto flex items-center justify-between pt-3">
+          <div className="flex items-center rounded-xl border border-ink-200">
+            <button type="button" onClick={() => handleQuantityChange(item.quantity - 1)} disabled={item.quantity <= 1} className="icon-btn" aria-label={`Decrease quantity of ${item.productName}`}><FiMinus size={16} /></button>
+            <span className="w-7 text-center text-sm font-semibold text-ink-900" aria-live="polite">{item.quantity}</span>
+            <button type="button" onClick={() => handleQuantityChange(item.quantity + 1)} disabled={item.quantity >= item.stockAvailable || item.quantity >= 10} className="icon-btn" aria-label={`Increase quantity of ${item.productName}`}><FiPlus size={16} /></button>
           </div>
-
-          {/* Quantity Controls */}
-          <div className="flex items-center justify-between mt-4">
-            <div className="flex items-center space-x-3">
-              <button
-                onClick={() => handleQuantityChange(item.quantity - 1)}
-                className="w-8 h-8 flex items-center justify-center border border-gray-300 rounded-full hover:bg-gray-100"
-                disabled={item.quantity <= 1}
-              >
-                <FiMinus size={16} />
-              </button>
-              <span className="text-lg font-semibold w-8 text-center">{item.quantity}</span>
-              <button
-                onClick={() => handleQuantityChange(item.quantity + 1)}
-                className="w-8 h-8 flex items-center justify-center border border-gray-300 rounded-full hover:bg-gray-100"
-                disabled={item.quantity >= item.stockAvailable || item.quantity >= 10}
-              >
-                <FiPlus size={16} />
-              </button>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              {item.stockAvailable < 5 && (
-                <p className="text-sm text-orange-600">Only {item.stockAvailable} left</p>
-              )}
-              <button
-                onClick={handleRemove}
-                className="text-red-500 hover:text-red-700 flex items-center space-x-1"
-              >
-                <FiTrash2 size={18} />
-                <span className="text-sm font-medium">Remove</span>
-              </button>
-            </div>
-          </div>
+          <button type="button" onClick={handleRemove} className="btn btn-ghost btn-sm hover:!bg-red-50 hover:!text-red-700"><FiTrash2 size={16} /> Remove</button>
         </div>
       </div>
-    </div>
+    </li>
   )
 }
 

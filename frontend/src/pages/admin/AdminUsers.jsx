@@ -6,6 +6,7 @@ import Modal, { field } from '../../components/Admin/Modal'
 import Pagination from '../../components/Common/Pagination'
 import { formatDateShort } from '../../utils/formatters'
 import { FiSend, FiSearch } from 'react-icons/fi'
+import { Badge, PageHeader } from '../../components/ui'
 import toast from 'react-hot-toast'
 
 const ROLES = [
@@ -90,41 +91,40 @@ const AdminUsers = () => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-3xl font-bold">Users <span className="text-lg text-gray-400">({data.totalElements})</span></h1>
+      <PageHeader title="Users" count={data.totalElements} actions={(
         <div className="relative">
-          <FiSearch className="absolute left-3 top-3 text-gray-400" />
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter this page" className="pl-9 pr-3 py-2 border rounded-lg" />
+          <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" aria-hidden="true" />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter this page" aria-label="Filter users" className="input pl-10" />
         </div>
-      </div>
-      <div className="bg-white rounded-lg shadow-md overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-500">
-            <tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Phone</th><th className="p-3">Joined</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr>
+      )} />
+      <div className="card overflow-x-auto">
+        <table className="data-table">
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th>Role</th><th>Status</th><th className="text-right">Actions</th></tr>
           </thead>
-          <tbody className="divide-y">
-            {loading ? <tr><td colSpan={7} className="p-6 text-center text-gray-400">Loading…</td></tr>
-              : rows.length === 0 ? <tr><td colSpan={7} className="p-6 text-center text-gray-400">No users.</td></tr>
+          <tbody>
+            {loading ? <tr><td colSpan={7} className="!py-14 text-center text-ink-500">Loading…</td></tr>
+              : rows.length === 0 ? <tr><td colSpan={7} className="!py-14 text-center text-ink-500">No users.</td></tr>
               : rows.map((u) => {
                 const isMe = u.id === me?.id || u.email === me?.email
                 return (
                   <tr key={u.id}>
-                    <td className="p-3 font-medium">{u.firstName} {u.lastName}{isMe && <span className="ml-2 text-xs text-blue-600">(you)</span>}</td>
-                    <td className="p-3">{u.email}</td>
-                    <td className="p-3">{u.phone || '—'}</td>
-                    <td className="p-3">{formatDateShort(u.createdAt)}</td>
-                    <td className="p-3">
-                      <select value={topRole(u.roles)} disabled={isMe} onChange={(e) => changeRole(u, e.target.value)} className="border rounded px-2 py-1">
+                    <td className="font-semibold text-ink-900">{u.firstName} {u.lastName}{isMe && <span className="ml-2 text-xs text-brand-600">(you)</span>}</td>
+                    <td>{u.email}</td>
+                    <td>{u.phone || '—'}</td>
+                    <td>{formatDateShort(u.createdAt)}</td>
+                    <td>
+                      <select value={topRole(u.roles)} disabled={isMe} onChange={(e) => changeRole(u, e.target.value)} aria-label={`Role of ${u.email}`} className="input min-w-[7.5rem] !py-1.5">
                         {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                       </select>
                     </td>
-                    <td className="p-3">
-                      <span className={`px-2 py-1 rounded-full text-xs ${u.enabled ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{u.enabled ? 'Active' : 'Disabled'}</span>
+                    <td>
+                      <Badge tone={u.enabled ? 'success' : 'danger'}>{u.enabled ? 'Active' : 'Disabled'}</Badge>
                     </td>
-                    <td className="p-3 text-right whitespace-nowrap space-x-2">
-                      <button onClick={() => openDetails(u)} className="text-gray-700 hover:underline">View</button>
-                      <button onClick={() => setNotifyUser(u)} className="text-blue-600 hover:underline inline-flex items-center gap-1"><FiSend /> Email</button>
-                      {!isMe && <button onClick={() => toggle(u)} className={u.enabled ? 'text-red-600 hover:underline' : 'text-green-600 hover:underline'}>{u.enabled ? 'Disable' : 'Enable'}</button>}
+                    <td className="text-right space-x-3 whitespace-nowrap">
+                      <button onClick={() => openDetails(u)} className="font-medium text-ink-700 hover:underline">View</button>
+                      <button onClick={() => setNotifyUser(u)} className="link inline-flex items-center gap-1"><FiSend /> Email</button>
+                      {!isMe && <button onClick={() => toggle(u)} className={u.enabled ? 'font-medium text-red-700 hover:underline' : 'font-medium text-emerald-700 hover:underline'}>{u.enabled ? 'Disable' : 'Enable'}</button>}
                     </td>
                   </tr>
                 )
@@ -152,7 +152,7 @@ const AdminUsers = () => {
               ['Bio', details.bio || '—']
             ].map(([k, v]) => (
               <React.Fragment key={k}>
-                <dt className="text-gray-500">{k}</dt>
+                <dt className="text-ink-500">{k}</dt>
                 <dd className="col-span-2 break-words">{v}</dd>
               </React.Fragment>
             ))}
@@ -163,9 +163,9 @@ const AdminUsers = () => {
       {notifyUser && (
         <Modal title={`Email ${notifyUser.firstName} ${notifyUser.lastName}`} onClose={() => setNotifyUser(null)}>
           <form onSubmit={send} className="space-y-3">
-            <p className="text-sm text-gray-500">Sent to {notifyUser.email} from the store's mail account.</p>
-            <textarea value={message} onChange={(e) => setMessage(e.target.value)} required rows={5} maxLength={2000} className={field} placeholder="Message" />
-            <button type="submit" disabled={sending || !message.trim()} className="w-full bg-blue-600 text-white py-2 rounded-lg disabled:opacity-50">{sending ? 'Sending…' : 'Send email'}</button>
+            <p className="text-sm text-ink-500">Sent to {notifyUser.email} from the store's mail account.</p>
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} required rows={5} maxLength={2000} className={field} aria-label="Message" placeholder="Message" />
+            <button type="submit" disabled={sending || !message.trim()} className="btn btn-primary w-full">{sending ? 'Sending…' : 'Send email'}</button>
           </form>
         </Modal>
       )}

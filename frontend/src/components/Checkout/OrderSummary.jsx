@@ -2,6 +2,7 @@ import React from 'react'
 import { useSelector } from 'react-redux'
 import { FiTag, FiShield } from 'react-icons/fi'
 import { formatCurrency } from '../../utils/formatters'
+import ProductImage from '../ui/ProductImage'
 
 export const DELIVERY_OPTIONS = [
   { id: 'STANDARD', name: 'Standard Delivery', eta: '5-7 days', extra: 0 },
@@ -22,46 +23,29 @@ const OrderSummary = ({ deliveryPreference = 'STANDARD', giftWrap = false }) => 
   const shipping = calcShipping(afterDiscount, deliveryPreference)
   const total = afterDiscount + shipping
 
+  const row = 'flex justify-between gap-4'
+
   return (
-    <div className="bg-white rounded-lg shadow-md p-6 sticky top-24">
-      <h3 className="text-xl font-bold text-gray-800 mb-4">Order Summary</h3>
-
-      <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
+    <section aria-label="Order summary" className="card p-5 sm:p-6 lg:sticky lg:top-36">
+      <h2 className="text-lg font-bold">Order summary</h2>
+      <ul className="mt-4 max-h-72 space-y-4 overflow-y-auto">
         {items?.map((item) => (
-          <div key={item.id} className="flex items-center space-x-3">
-            <img src={item.productImage || 'https://placehold.co/50x50?text=No+Image'} alt={item.productName}
-              className="w-12 h-12 object-contain rounded" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-800 truncate">{item.productName}</p>
-              <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
-            </div>
-            <p className="text-sm font-semibold">{formatCurrency(item.totalPrice)}</p>
-          </div>
+          <li key={item.id} className="flex items-center gap-3">
+            <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl"><ProductImage src={item.productImage} name={item.productName} /></span>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-ink-900">{item.productName}</p><p className="text-xs text-ink-500">Qty {item.quantity}</p></div>
+            <p className="text-sm font-semibold text-ink-900">{formatCurrency(item.totalPrice)}</p>
+          </li>
         ))}
-      </div>
-
-      <div className="space-y-2 border-t pt-4 text-sm">
-        <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(totalAmount)}</span></div>
-        {discount > 0 && (
-          <div className="flex justify-between text-green-600">
-            <span className="flex items-center"><FiTag className="mr-1" /> {couponCode}</span>
-            <span>-{formatCurrency(discount)}</span>
-          </div>
-        )}
-        <div className="flex justify-between">
-          <span>Delivery</span>
-          <span>{shipping === 0 ? <span className="text-green-600">FREE</span> : formatCurrency(shipping)}</span>
-        </div>
-        {giftWrap && <div className="flex justify-between text-gray-500"><span>Gift wrap</span><span>Free</span></div>}
-        <div className="flex justify-between text-lg font-bold border-t pt-3">
-          <span>Total</span><span>{formatCurrency(total)}</span>
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center text-xs text-gray-500">
-        <FiShield className="mr-2" /> Safe and secure payments. 100% authentic products.
-      </div>
-    </div>
+      </ul>
+      <dl className="mt-5 space-y-2.5 border-t border-ink-100 pt-5 text-sm">
+        <div className={row}><dt>Subtotal</dt><dd className="text-ink-900">{formatCurrency(totalAmount)}</dd></div>
+        {discount > 0 && <div className={`${row} text-emerald-700`}><dt className="flex items-center gap-1.5"><FiTag /> {couponCode}</dt><dd>-{formatCurrency(discount)}</dd></div>}
+        <div className={row}><dt>Delivery</dt><dd className={shipping === 0 ? 'font-semibold text-emerald-700' : 'text-ink-900'}>{shipping === 0 ? 'FREE' : formatCurrency(shipping)}</dd></div>
+        {giftWrap && <div className={row}><dt>Gift wrap</dt><dd className="font-semibold text-emerald-700">FREE</dd></div>}
+        <div className={`${row} items-baseline border-t border-ink-100 pt-4 font-display font-extrabold text-ink-900`}><dt>Total</dt><dd className="text-2xl">{formatCurrency(total)}</dd></div>
+      </dl>
+      <p className="mt-4 flex items-center gap-2 text-xs text-ink-500"><FiShield /> Safe and secure payments</p>
+    </section>
   )
 }
 

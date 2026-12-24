@@ -6,6 +6,9 @@ const orderService = {
     return response.data
   },
 
+  // Expected delivery date per option for an order placed now: { STANDARD: '2026-12-29', ... }
+  getDeliveryEstimates: async () => (await api.get('/public/delivery-estimates')).data,
+
   getUserOrders: async (page = 0, size = 10) => {
     const response = await api.get('/orders', {
       params: { page, size, sort: 'orderDate,desc' }

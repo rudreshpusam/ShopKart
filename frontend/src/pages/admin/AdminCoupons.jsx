@@ -4,6 +4,8 @@ import { errorMessage } from '../../services/api'
 import Modal, { field } from '../../components/Admin/Modal'
 import { formatCurrency, formatDateShort } from '../../utils/formatters'
 import { FiPlus, FiEdit2, FiTrash2 } from 'react-icons/fi'
+import Loader from '../../components/Common/Loader'
+import { Badge, PageHeader } from '../../components/ui'
 import toast from 'react-hot-toast'
 
 const TYPES = [
@@ -93,38 +95,35 @@ const AdminCoupons = () => {
     }
   }
 
-  if (coupons === null) return <p className="text-gray-400">Loading…</p>
+  if (coupons === null) return <Loader />
   const now = new Date()
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Coupons</h1>
-        <button onClick={() => open(null)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg"><FiPlus /> Add Coupon</button>
-      </div>
-      <div className="bg-white rounded-lg shadow-md overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-500">
-            <tr><th className="p-3">Code</th><th className="p-3">Offer</th><th className="p-3">Min order</th><th className="p-3">Valid</th><th className="p-3">Used</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr>
+      <PageHeader title="Coupons" actions={<button onClick={() => open(null)} className="btn btn-primary"><FiPlus /> Add Coupon</button>} />
+      <div className="card overflow-x-auto">
+        <table className="data-table">
+          <thead>
+            <tr><th>Code</th><th>Offer</th><th>Min order</th><th>Valid</th><th>Used</th><th>Status</th><th className="text-right">Actions</th></tr>
           </thead>
-          <tbody className="divide-y">
-            {coupons.length === 0 ? <tr><td colSpan={7} className="p-6 text-center text-gray-400">No coupons yet.</td></tr> : coupons.map((c) => {
+          <tbody>
+            {coupons.length === 0 ? <tr><td colSpan={7} className="!py-14 text-center text-ink-500">No coupons yet.</td></tr> : coupons.map((c) => {
               const expired = c.endDate && new Date(c.endDate) < now
               return (
                 <tr key={c.id}>
-                  <td className="p-3"><span className="font-mono font-bold">{c.code}</span><div className="text-xs text-gray-400">{c.description}</div></td>
-                  <td className="p-3">{describe(c)}</td>
-                  <td className="p-3">{c.minOrderAmount ? formatCurrency(c.minOrderAmount) : '—'}</td>
-                  <td className="p-3 text-xs">{formatDateShort(c.startDate)} → {formatDateShort(c.endDate)}</td>
-                  <td className="p-3">{c.usedCount || 0}{c.usageLimit ? ` / ${c.usageLimit}` : ''}</td>
-                  <td className="p-3">
-                    {!c.isActive ? <span className="px-2 py-1 rounded-full text-xs bg-gray-200">Off</span>
-                      : expired ? <span className="px-2 py-1 rounded-full text-xs bg-red-100 text-red-700">Expired</span>
-                        : <span className="px-2 py-1 rounded-full text-xs bg-green-100 text-green-700">Active</span>}
+                  <td><span className="font-mono font-bold text-ink-900">{c.code}</span><div className="text-xs text-ink-500">{c.description}</div></td>
+                  <td>{describe(c)}</td>
+                  <td>{c.minOrderAmount ? formatCurrency(c.minOrderAmount) : '—'}</td>
+                  <td className="text-xs">{formatDateShort(c.startDate)} → {formatDateShort(c.endDate)}</td>
+                  <td>{c.usedCount || 0}{c.usageLimit ? ` / ${c.usageLimit}` : ''}</td>
+                  <td>
+                    {!c.isActive ? <Badge>Off</Badge>
+                      : expired ? <Badge tone="danger">Expired</Badge>
+                        : <Badge tone="success">Active</Badge>}
                   </td>
-                  <td className="p-3 text-right whitespace-nowrap">
-                    <button onClick={() => open(c)} className="p-2 text-blue-600 hover:bg-blue-50 rounded" aria-label="Edit"><FiEdit2 /></button>
-                    <button onClick={() => remove(c)} className="p-2 text-red-600 hover:bg-red-50 rounded" aria-label="Delete"><FiTrash2 /></button>
+                  <td className="text-right whitespace-nowrap">
+                    <button onClick={() => open(c)} className="icon-btn hover:!bg-brand-50 hover:!text-brand-700" aria-label="Edit"><FiEdit2 /></button>
+                    <button onClick={() => remove(c)} className="icon-btn hover:!bg-red-50 hover:!text-red-700" aria-label="Delete"><FiTrash2 /></button>
                   </td>
                 </tr>
               )
@@ -157,8 +156,8 @@ const AdminCoupons = () => {
             <label>Ends *<input type="datetime-local" name="endDate" value={form.endDate} onChange={set} required min={form.startDate} className={field} /></label>
             <label className="col-span-2 flex items-center gap-2"><input type="checkbox" name="isActive" checked={form.isActive} onChange={set} /> Active</label>
             <div className="col-span-2 flex justify-end gap-3">
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 border rounded-lg">Cancel</button>
-              <button type="submit" disabled={saving} className="px-6 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+              <button type="button" onClick={() => setEditing(null)} className="btn btn-secondary">Cancel</button>
+              <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving…' : 'Save'}</button>
             </div>
           </form>
         </Modal>

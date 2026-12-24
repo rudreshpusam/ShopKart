@@ -1,5 +1,6 @@
 package com.flipkart.controller;
 
+import com.flipkart.dto.request.PaymentApprovalRequest;
 import com.flipkart.dto.request.PaymentRequest;
 import com.flipkart.dto.response.ApiResponse;
 import com.flipkart.dto.response.PaymentResponse;
@@ -19,9 +20,21 @@ public class PaymentController {
 
     private final PaymentService paymentService;
 
+    /** Starts an online payment. It stays PENDING until the customer approves it on the demo payment page. */
     @PostMapping("/process")
     public ResponseEntity<PaymentResponse> processPayment(@Valid @RequestBody PaymentRequest request) {
-        return ResponseEntity.ok(paymentService.processPayment(request));
+        return ResponseEntity.ok(paymentService.startPayment(request));
+    }
+
+    @PostMapping("/order/{orderId}/approve")
+    public ResponseEntity<PaymentResponse> approvePayment(@PathVariable Long orderId,
+                                                          @RequestBody(required = false) PaymentApprovalRequest request) {
+        return ResponseEntity.ok(paymentService.approvePayment(orderId, request == null ? null : request.otp()));
+    }
+
+    @PostMapping("/order/{orderId}/cancel")
+    public ResponseEntity<PaymentResponse> cancelPayment(@PathVariable Long orderId) {
+        return ResponseEntity.ok(paymentService.cancelPayment(orderId));
     }
 
     @GetMapping("/{paymentId}")

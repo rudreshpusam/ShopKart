@@ -48,9 +48,9 @@ abstract class ApiTestSupport {
         return json.readTree(s);
     }
 
-    protected String login(String email, String password) throws Exception {
+    protected String login(String email, String password, String portal) throws Exception {
         String res = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content(body(Map.of("email", email, "password", password))))
+                        .content(body(Map.of("email", email, "password", password, "portal", portal))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return read(res).get("token").asText();
@@ -62,11 +62,11 @@ abstract class ApiTestSupport {
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content(body(Map.of("firstName", "Api", "lastName", "Tester", "email", email, "password", "secret123"))))
                 .andExpect(status().isOk());
-        return "Bearer " + login(email, "secret123");
+        return "Bearer " + login(email, "secret123", "CUSTOMER");
     }
 
     protected String admin() throws Exception {
-        return "Bearer " + login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        return "Bearer " + login(ADMIN_EMAIL, ADMIN_PASSWORD, "ADMIN");
     }
 
     protected long anyProductId() throws Exception {

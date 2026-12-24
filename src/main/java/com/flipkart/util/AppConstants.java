@@ -59,7 +59,7 @@ public class AppConstants {
     
     // Email constants
     public static final String EMAIL_FROM = "noreply@flipkartclone.com";
-    public static final String EMAIL_SUBJECT_WELCOME = "Welcome to Flipkart Clone!";
+    public static final String EMAIL_SUBJECT_WELCOME = "Welcome to Shopkart!";
     public static final String EMAIL_SUBJECT_ORDER_CONFIRMATION = "Order Confirmation";
     public static final String EMAIL_SUBJECT_PASSWORD_RESET = "Password Reset Request";
     

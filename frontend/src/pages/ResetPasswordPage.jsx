@@ -1,8 +1,11 @@
 import React, { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import authService from '../services/authService'
 import { errorMessage } from '../services/api'
+import { FiLock } from 'react-icons/fi'
 import toast from 'react-hot-toast'
+import AuthLayout, { IconInput } from '../components/Common/AuthLayout'
+import { Button, Field } from '../components/ui'
 
 const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams()
@@ -32,26 +35,21 @@ const ResetPasswordPage = () => {
 
   if (!token) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h2 className="text-2xl font-bold mb-2">Invalid reset link</h2>
-        <Link to="/forgot-password" className="text-blue-600">Request a new link</Link>
-      </div>
+      <AuthLayout title="Invalid reset link" subtitle="This link is missing its reset code.">
+        <Button to="/forgot-password" size="lg" className="w-full">Request a new link</Button>
+      </AuthLayout>
     )
   }
 
+  const rules = { type: 'password', required: true, minLength: 6, maxLength: 40, autoComplete: 'new-password', icon: <FiLock /> }
   return (
-    <div className="min-h-[70vh] flex items-center justify-center bg-gray-50 py-12 px-4">
-      <form onSubmit={handleSubmit} className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 space-y-4">
-        <h2 className="text-2xl font-bold">Choose a new password</h2>
-        <input type="password" required minLength={6} maxLength={40} value={password} onChange={(e) => setPassword(e.target.value)}
-          placeholder="New password (6-40 characters)" autoComplete="new-password" className="w-full px-4 py-3 border rounded-lg" />
-        <input type="password" required minLength={6} maxLength={40} value={confirm} onChange={(e) => setConfirm(e.target.value)}
-          placeholder="Confirm new password" autoComplete="new-password" className="w-full px-4 py-3 border rounded-lg" />
-        <button type="submit" disabled={loading} className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold disabled:opacity-50">
-          {loading ? 'Saving...' : 'Reset password'}
-        </button>
+    <AuthLayout title="Choose a new password">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="New password" hint="6 to 40 characters"><IconInput {...rules} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="Confirm new password"><IconInput {...rules} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
+        <Button type="submit" size="lg" className="w-full" loading={loading}>{loading ? 'Saving...' : 'Reset password'}</Button>
       </form>
-    </div>
+    </AuthLayout>
   )
 }
 

@@ -17,8 +17,8 @@ public class SwaggerConfig {
     public OpenAPI flipkartCloneOpenAPI() {
         return new OpenAPI()
             .info(new Info()
-                .title("Flipkart Clone API")
-                .description("REST API documentation for Flipkart E-commerce Clone Application")
+                .title("Shopkart API")
+                .description("REST API documentation for the Shopkart e-commerce application")
                 .version("1.0.0")
                 .contact(new Contact()
                     .name("Development Team")

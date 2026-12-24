@@ -96,7 +96,7 @@ public class DataInitializer implements CommandLineRunner {
     private void seedDemoAccounts(User storeAdmin) {
         demoAccount(DEMO_CUSTOMER, "Demo", "Customer", Role.RoleType.ROLE_CUSTOMER);
         boolean newSeller = userRepository.findByEmail(DEMO_SELLER).isEmpty();
-        User seller = demoAccount(DEMO_SELLER, "Demo", "Seller", Role.RoleType.ROLE_CUSTOMER, Role.RoleType.ROLE_SELLER);
+        User seller = demoAccount(DEMO_SELLER, "Demo", "Seller", Role.RoleType.ROLE_SELLER);
         demoAccount(DEMO_ADMIN, "Demo", "Admin", Role.RoleType.ROLE_ADMIN); // admin only: no shopping
         if (newSeller) {
             // Give the demo seller a few store products so their dashboard isn't empty

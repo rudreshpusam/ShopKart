@@ -13,9 +13,9 @@ import NotFoundPage from './NotFoundPage'
 
 /** Admin shell: sidebar plus one page per admin feature of the backend. */
 const AdminDashboard = () => (
-  <div className="flex min-h-screen bg-gray-100">
+  <div className="min-h-screen lg:flex">
     <Sidebar />
-    <div className="flex-1 p-6 md:p-8 overflow-x-hidden">
+    <div className="min-w-0 flex-1 p-4 sm:p-6 lg:p-10">
       <Routes>
         <Route index element={<AdminHome />} />
         <Route path="products" element={<AdminProducts />} />

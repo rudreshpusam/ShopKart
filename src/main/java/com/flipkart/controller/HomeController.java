@@ -62,14 +62,4 @@ public class HomeController {
                 .toList();
         return ResponseEntity.ok(banners);
     }
-
-    @GetMapping("/search-suggestions")
-    public ResponseEntity<List<String>> getSearchSuggestions() {
-        List<String> suggestions = List.of(
-            "Mobile Phones", "Laptops", "Shoes", 
-            "T-shirts", "Watches", "Books",
-            "Headphones", "Cameras", "Toys"
-        );
-        return ResponseEntity.ok(suggestions);
-    }
 }

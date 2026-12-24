@@ -1,6 +1,7 @@
 import api from './api'
 
 const paymentService = {
+  /** Opens the payment. Status PENDING means the customer still has to approve it on /pay/:orderId. */
   processPayment: async (paymentData) => {
     const response = await api.post('/payments/process', paymentData)
     // The backend answers 200 with status FAILED when the (simulated) gateway declines
@@ -11,6 +12,10 @@ const paymentService = {
     }
     return response.data
   },
+
+  approvePayment: async (orderId, otp) => (await api.post(`/payments/order/${orderId}/approve`, { otp })).data,
+
+  cancelPayment: async (orderId) => (await api.post(`/payments/order/${orderId}/cancel`)).data,
 
   getPaymentDetails: async (paymentId) => {
     const response = await api.get(`/payments/${paymentId}`)

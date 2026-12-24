@@ -6,7 +6,8 @@ export const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    minimumFractionDigits: 0,
+    // whole rupees stay short, anything else shows both paise digits (₹129.70)
+    minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
     maximumFractionDigits: 2
   }).format(amount)
 }
@@ -48,6 +49,14 @@ export const formatDateShort = (date) => {
     month: 'short',
     year: 'numeric'
   })
+}
+
+/**
+ * Format a delivery day: "Tue, 29 Dec". Takes a plain date ("2026-12-29"), read as a local day.
+ */
+export const formatDeliveryDay = (date) => {
+  if (!date) return ''
+  return new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
 /**

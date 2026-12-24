@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { loginPathFor } from '../utils/roles'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
@@ -31,10 +32,11 @@ api.interceptors.response.use(
     const isAuthCall = error.config?.url?.startsWith('/auth/')
     if (error.response?.status === 401 && !isAuthCall && localStorage.getItem('token')) {
       // Token expired or account disabled: sign out and send the user to login
+      const loginPath = loginPathFor(window.location.pathname, JSON.parse(localStorage.getItem('user')))
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login?expired=1'
+      if (window.location.pathname !== loginPath) {
+        window.location.href = `${loginPath}?expired=1`
       }
     }
     return Promise.reject(error)

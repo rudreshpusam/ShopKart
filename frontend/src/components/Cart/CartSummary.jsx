@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { FiTag, FiX, FiShield, FiTruck } from 'react-icons/fi'
+import { FiArrowRight, FiTag, FiX, FiShield } from 'react-icons/fi'
 import toast from 'react-hot-toast'
 import { applyCoupon, removeCoupon } from '../../redux/slices/cartSlice'
 import homeService from '../../services/homeService'
 import { formatCurrency } from '../../utils/formatters'
+import { Button } from '../ui'
 
 const FREE_SHIPPING_ABOVE = 500
 const SHIPPING_CHARGE = 40
@@ -50,57 +50,46 @@ const CartSummary = ({ showCheckoutButton = true }) => {
     }
   }
 
-  return (
-    <div className="bg-white rounded-lg shadow-md p-6 sticky top-24">
-      <h3 className="text-lg font-bold text-gray-500 uppercase mb-4 pb-3 border-b">Price Details</h3>
+  const row = 'flex justify-between gap-4'
 
-      <div className="space-y-3 mb-4">
-        <div className="flex justify-between text-gray-700">
-          <span>Price ({totalItems} {totalItems === 1 ? 'item' : 'items'})</span>
-          <span>{formatCurrency(totalAmount)}</span>
+  return (
+    <section aria-label="Price details" className="card p-5 sm:p-6 lg:sticky lg:top-36">
+      <h2 className="text-lg font-bold">Price details</h2>
+
+      <div className={`mt-4 rounded-xl p-3 text-sm ${shippingCharge > 0 ? 'bg-brand-50 text-brand-800' : 'bg-emerald-50 text-emerald-800'}`}>
+        {shippingCharge > 0 ? <>Add <strong>{formatCurrency(FREE_SHIPPING_ABOVE - afterDiscount)}</strong> more for free delivery</> : 'You get free delivery on this order'}
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white" aria-hidden="true">
+          <div className={`h-full rounded-full transition-all duration-500 ${shippingCharge > 0 ? 'bg-brand-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, (afterDiscount / FREE_SHIPPING_ABOVE) * 100)}%` }} />
         </div>
-        {discount > 0 && (
-          <div className="flex justify-between text-green-600">
-            <span>Coupon ({couponCode})</span>
-            <span>-{formatCurrency(discount)}</span>
-          </div>
-        )}
-        <div className="flex justify-between text-gray-700">
-          <span>Delivery Charges</span>
-          {shippingCharge === 0 ? <span className="text-green-600 font-semibold">FREE</span> : <span>{formatCurrency(shippingCharge)}</span>}
-        </div>
-        <div className="flex justify-between font-bold text-lg pt-3 border-t border-dashed">
-          <span>Total Amount</span>
-          <span>{formatCurrency(payable)}</span>
-        </div>
-        {discount > 0 && <p className="text-green-600 text-sm font-medium">You will save {formatCurrency(discount)} on this order</p>}
-        {shippingCharge > 0 && (
-          <p className="text-xs text-gray-500">Add {formatCurrency(FREE_SHIPPING_ABOVE - afterDiscount)} more for free delivery</p>
-        )}
       </div>
 
-      <div className="mb-4">
+      <dl className="mt-5 space-y-3 text-sm">
+        <div className={row}><dt>Price ({totalItems} {totalItems === 1 ? 'item' : 'items'})</dt><dd className="text-ink-900">{formatCurrency(totalAmount)}</dd></div>
+        {discount > 0 && <div className={`${row} text-emerald-700`}><dt>Coupon ({couponCode})</dt><dd>-{formatCurrency(discount)}</dd></div>}
+        <div className={row}><dt>Delivery</dt><dd className={shippingCharge === 0 ? 'font-semibold text-emerald-700' : 'text-ink-900'}>{shippingCharge === 0 ? 'FREE' : formatCurrency(shippingCharge)}</dd></div>
+        <div className={`${row} items-baseline border-t border-ink-100 pt-4 font-display font-extrabold text-ink-900`}><dt>Total</dt><dd className="text-2xl">{formatCurrency(payable)}</dd></div>
+      </dl>
+      {discount > 0 && <p className="mt-2 text-sm font-medium text-emerald-700">You save {formatCurrency(discount)} on this order</p>}
+
+      <div className="mt-5">
         {couponCode ? (
-          <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2">
-            <span className="flex items-center text-green-700 font-medium"><FiTag className="mr-2" /> {couponCode}</span>
-            <button onClick={handleRemove} className="text-gray-500 hover:text-red-600" aria-label="Remove coupon"><FiX /></button>
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 py-1 pl-4 pr-1">
+            <span className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><FiTag /> {couponCode} applied</span>
+            <button type="button" onClick={handleRemove} className="icon-btn" aria-label="Remove coupon"><FiX /></button>
           </div>
         ) : (
           <>
             <div className="flex gap-2">
-              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter coupon code"
-                onKeyDown={(e) => e.key === 'Enter' && handleApply()}
-                className="flex-1 px-3 py-2 border rounded-lg uppercase focus:outline-none focus:border-blue-500" />
-              <button onClick={() => handleApply()} disabled={applying || !code.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50">Apply</button>
+              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Coupon code" aria-label="Coupon code"
+                onKeyDown={(e) => e.key === 'Enter' && handleApply()} className="input min-w-0 uppercase placeholder:normal-case" />
+              <Button variant="secondary" onClick={() => handleApply()} loading={applying} disabled={!code.trim()}>Apply</Button>
             </div>
             {offers.length > 0 && (
               <div className="mt-3 space-y-2">
                 {offers.map((o) => (
-                  <button key={o.id} type="button" onClick={() => handleApply(o.code)}
-                    className="w-full text-left text-xs border border-dashed border-gray-300 rounded p-2 hover:bg-gray-50">
-                    <span className="font-bold text-orange-600">{o.code}</span> — {o.description}
-                    {o.minOrderAmount ? ` (min ${formatCurrency(o.minOrderAmount)})` : ''}
+                  <button key={o.id} type="button" onClick={() => handleApply(o.code)} disabled={applying}
+                    className="block w-full rounded-xl border border-dashed border-accent-200 bg-accent-50/50 p-3 text-left text-xs text-ink-600 transition hover:border-accent-400">
+                    <span className="font-bold text-accent-700">{o.code}</span> · {o.description}{o.minOrderAmount ? ` (min ${formatCurrency(o.minOrderAmount)})` : ''}
                   </button>
                 ))}
               </div>
@@ -109,17 +98,9 @@ const CartSummary = ({ showCheckoutButton = true }) => {
         )}
       </div>
 
-      {showCheckoutButton && (
-        <Link to="/checkout" className="block w-full bg-orange-500 text-white text-center py-3 rounded-lg font-semibold hover:bg-orange-600">
-          Place Order
-        </Link>
-      )}
-
-      <div className="mt-4 space-y-2 text-xs text-gray-500">
-        <div className="flex items-center"><FiShield className="mr-2" /> Safe and secure payments</div>
-        <div className="flex items-center"><FiTruck className="mr-2" /> Free delivery on orders above ₹500</div>
-      </div>
-    </div>
+      {showCheckoutButton && <Button to="/checkout" size="lg" className="mt-5 w-full">Checkout <FiArrowRight /></Button>}
+      <p className="mt-4 flex items-center justify-center gap-2 text-xs text-ink-500"><FiShield /> Safe and secure payments</p>
+    </section>
   )
 }
 

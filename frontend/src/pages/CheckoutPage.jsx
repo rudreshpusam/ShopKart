@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { createOrder } from '../redux/slices/orderSlice'
 import { clearCartState, fetchCart } from '../redux/slices/cartSlice'
@@ -8,9 +8,12 @@ import OrderSummary, { DELIVERY_OPTIONS, calcShipping } from '../components/Chec
 import PaymentDetailsForm, {
   PAYMENT_METHODS, emptyPaymentDetails, validatePaymentDetails, buildPaymentRequest
 } from '../components/Payment/PaymentDetailsForm'
+import orderService from '../services/orderService'
 import paymentService from '../services/paymentService'
 import { errorMessage } from '../services/api'
-import { formatCurrency } from '../utils/formatters'
+import { formatCurrency, formatDeliveryDay } from '../utils/formatters'
+import { Button, EmptyState, Field, PageHeader } from '../components/ui'
+import { FiArrowLeft, FiCheck, FiShoppingBag } from 'react-icons/fi'
 import toast from 'react-hot-toast'
 
 const steps = ['Address', 'Delivery', 'Payment', 'Review']
@@ -28,10 +31,16 @@ const CheckoutPage = () => {
   const [paymentDetails, setPaymentDetails] = useState(emptyPaymentDetails)
   const [placing, setPlacing] = useState(false)
   const [currentStep, setCurrentStep] = useState(1)
+  const [deliveryDates, setDeliveryDates] = useState({})
 
   useEffect(() => {
     dispatch(fetchCart())
   }, [dispatch])
+
+  // Refreshed on every step, so a page left open past the same-day cutoff doesn't promise an old date
+  useEffect(() => {
+    orderService.getDeliveryEstimates().then(setDeliveryDates).catch(() => {})
+  }, [currentStep])
 
   const afterDiscount = finalAmount ?? totalAmount - discount
   const payable = afterDiscount + calcShipping(afterDiscount, deliveryPreference)
@@ -78,7 +87,11 @@ const CheckoutPage = () => {
     }
 
     try {
-      await paymentService.processPayment(buildPaymentRequest(order, paymentMethod, paymentDetails))
+      const payment = await paymentService.processPayment(buildPaymentRequest(order, paymentMethod, paymentDetails))
+      if (payment.status === 'PENDING') {
+        navigate(`/pay/${order.id}`, { replace: true })
+        return
+      }
       toast.success('Payment successful! Your order is confirmed.')
       navigate(`/order/${order.id}?placed=1`, { replace: true })
     } catch (error) {
@@ -91,115 +104,104 @@ const CheckoutPage = () => {
 
   if (!items || items.length === 0) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h2 className="text-2xl font-bold mb-4">Your cart is empty</h2>
-        <Link to="/products" className="bg-blue-600 text-white px-6 py-2 rounded-lg">Continue Shopping</Link>
+      <div className="container py-12">
+        <EmptyState icon={<FiShoppingBag />} title="Your cart is empty" text="Add something to your cart to check out."><Button to="/products">Continue shopping</Button></EmptyState>
       </div>
     )
   }
 
   const methodName = PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.name
+  const etaOf = (option) => (deliveryDates[option.id] ? `Delivery by ${formatDeliveryDay(deliveryDates[option.id])}` : option.eta)
   const delivery = DELIVERY_OPTIONS.find((o) => o.id === deliveryPreference)
+  const backTo = (step) => <Button variant="secondary" size="lg" onClick={() => setCurrentStep(step)} icon={<FiArrowLeft />}>Back</Button>
+  const review = [
+    ['Deliver to', `${selectedAddress?.fullName}, ${selectedAddress?.streetAddress}, ${selectedAddress?.city}, ${selectedAddress?.state} - ${selectedAddress?.pincode}`, 1],
+    ['Delivery', `${delivery?.name} (${etaOf(delivery)})${giftWrap ? ', gift wrapped' : ''}`, 2],
+    ['Payment', methodName, 3]
+  ]
 
   return (
-    <div className="container mx-auto px-4 py-8 bg-gray-50 min-h-screen">
-      <h2 className="text-3xl font-bold text-gray-800 mb-8">Checkout</h2>
+    <div className="container py-8 sm:py-10">
+      <PageHeader title="Checkout" />
 
-      <div className="flex flex-wrap items-center gap-y-2 mb-8">
-        {steps.map((step, i) => (
-          <div key={step} className="flex items-center">
-            <button type="button" disabled={i + 1 > currentStep} onClick={() => setCurrentStep(i + 1)}
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                currentStep > i + 1 ? 'bg-green-500 text-white' : currentStep === i + 1 ? 'bg-blue-600 text-white' : 'bg-gray-300 text-gray-600'}`}>
-              {currentStep > i + 1 ? '✓' : i + 1}
-            </button>
-            <span className="ml-2 text-sm font-medium">{step}</span>
-            {i < steps.length - 1 && <div className="w-10 md:w-16 h-0.5 mx-2 bg-gray-300" />}
-          </div>
-        ))}
-      </div>
+      <ol className="mb-8 flex items-center" aria-label="Checkout steps">
+        {steps.map((step, i) => {
+          const done = currentStep > i + 1
+          const active = currentStep === i + 1
+          return (
+            <li key={step} className={`flex items-center ${i < steps.length - 1 ? 'flex-1' : ''}`} aria-current={active ? 'step' : undefined}>
+              <button type="button" disabled={i + 1 > currentStep} onClick={() => setCurrentStep(i + 1)} className="flex flex-col items-center gap-1.5 rounded-lg sm:flex-row sm:gap-3">
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition ${done ? 'bg-emerald-600 text-white' : active ? 'bg-brand-600 text-white ring-4 ring-brand-100' : 'bg-ink-100 text-ink-500'}`}>
+                  {done ? <FiCheck strokeWidth={3} /> : i + 1}
+                </span>
+                <span className={`text-xs font-semibold sm:text-sm ${active || done ? 'text-ink-900' : 'text-ink-500'}`}>{step}</span>
+              </button>
+              {i < steps.length - 1 && <span className={`mx-2 mb-5 h-0.5 flex-1 rounded-full sm:mx-4 sm:mb-0 ${done ? 'bg-emerald-600' : 'bg-ink-200'}`} aria-hidden="true" />}
+            </li>
+          )
+        })}
+      </ol>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+        <div key={currentStep} className="card animate-fade-up p-5 sm:p-7">
           {currentStep === 1 && (
             <>
               <AddressForm selectedAddress={selectedAddress} onSelectAddress={setSelectedAddress} />
-              <button onClick={() => (selectedAddress ? setCurrentStep(2) : toast.error('Add or select an address'))}
-                className="w-full bg-orange-500 text-white py-3 rounded-lg font-semibold hover:bg-orange-600">
-                Deliver Here
-              </button>
+              <Button size="lg" className="mt-6 w-full" onClick={() => (selectedAddress ? setCurrentStep(2) : toast.error('Add or select an address'))}>Deliver here</Button>
             </>
           )}
 
           {currentStep === 2 && (
-            <div className="bg-white rounded-lg shadow-md p-6 space-y-4">
-              <h3 className="text-xl font-bold">Delivery Options</h3>
-              {DELIVERY_OPTIONS.map((o) => (
-                <label key={o.id} className={`flex items-center justify-between border rounded-lg p-4 cursor-pointer ${deliveryPreference === o.id ? 'border-blue-500 bg-blue-50' : ''}`}>
-                  <span className="flex items-center">
-                    <input type="radio" checked={deliveryPreference === o.id} onChange={() => setDeliveryPreference(o.id)} className="mr-3" />
-                    <span><span className="font-semibold block">{o.name}</span><span className="text-xs text-gray-500">{o.eta}</span></span>
-                  </span>
-                  <span className="text-sm">{o.extra ? `+${formatCurrency(o.extra)}` : 'No extra charge'}</span>
-                </label>
-              ))}
-              <label className="flex items-center">
-                <input type="checkbox" checked={giftWrap} onChange={(e) => setGiftWrap(e.target.checked)} className="mr-2" /> Gift wrap this order (free)
-              </label>
-              {giftWrap && (
-                <input value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} maxLength={200}
-                  placeholder="Gift message (optional)" className="w-full px-3 py-2 border rounded-lg" />
-              )}
-              <textarea value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} maxLength={300} rows={2}
-                placeholder="Delivery instructions (optional)" className="w-full px-3 py-2 border rounded-lg" />
-              <div className="flex gap-3">
-                <button onClick={() => setCurrentStep(1)} className="px-6 py-2 border rounded-lg">Back</button>
-                <button onClick={() => setCurrentStep(3)} className="flex-1 bg-orange-500 text-white py-3 rounded-lg font-semibold hover:bg-orange-600">Continue</button>
+            <div className="space-y-5">
+              <h2 className="text-lg font-bold sm:text-xl">Delivery options</h2>
+              <div className="space-y-3">
+                {DELIVERY_OPTIONS.map((o) => (
+                  <label key={o.id} className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-4 transition ${deliveryPreference === o.id ? 'border-brand-600 bg-brand-50/60' : 'border-ink-100 hover:border-ink-300'}`}>
+                    <input type="radio" name="delivery" checked={deliveryPreference === o.id} onChange={() => setDeliveryPreference(o.id)} />
+                    <span className="flex-1"><span className="block font-semibold text-ink-900">{o.name}</span><span className="text-xs text-ink-500">{etaOf(o)}</span></span>
+                    <span className="text-sm font-medium text-ink-700">{o.extra ? `+${formatCurrency(o.extra)}` : 'No extra charge'}</span>
+                  </label>
+                ))}
               </div>
+              <label className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 text-sm font-medium text-ink-800">
+                <input type="checkbox" checked={giftWrap} onChange={(e) => setGiftWrap(e.target.checked)} /> Gift wrap this order (free)
+              </label>
+              {giftWrap && <Field label="Gift message (optional)"><input value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)} maxLength={200} className="input" /></Field>}
+              <Field label="Delivery instructions (optional)"><textarea value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} maxLength={300} rows={2} placeholder="e.g. Leave with the security guard" className="input" /></Field>
+              <div className="flex gap-3">{backTo(1)}<Button size="lg" className="flex-1" onClick={() => setCurrentStep(3)}>Continue</Button></div>
             </div>
           )}
 
           {currentStep === 3 && (
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="text-xl font-bold mb-4">Payment Method</h3>
-              <PaymentDetailsForm method={paymentMethod} onMethodChange={setPaymentMethod}
-                details={paymentDetails} onDetailsChange={setPaymentDetails} />
-              <div className="flex gap-3 mt-6">
-                <button onClick={() => setCurrentStep(2)} className="px-6 py-2 border rounded-lg">Back</button>
-                <button onClick={goToReview} className="flex-1 bg-orange-500 text-white py-3 rounded-lg font-semibold hover:bg-orange-600">Continue</button>
-              </div>
-            </div>
+            <>
+              <h2 className="mb-5 text-lg font-bold sm:text-xl">Payment method</h2>
+              <PaymentDetailsForm method={paymentMethod} onMethodChange={setPaymentMethod} details={paymentDetails} onDetailsChange={setPaymentDetails} />
+              <div className="mt-6 flex gap-3">{backTo(2)}<Button size="lg" className="flex-1" onClick={goToReview}>Continue</Button></div>
+            </>
           )}
 
           {currentStep === 4 && (
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="text-xl font-bold mb-4">Review Your Order</h3>
-              <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm">
-                <dt className="text-gray-500">Deliver to</dt>
-                <dd>
-                  <span className="font-medium">{selectedAddress?.fullName}</span>, {selectedAddress?.streetAddress}, {selectedAddress?.city},{' '}
-                  {selectedAddress?.state} - {selectedAddress?.pincode}
-                </dd>
-                <dt className="text-gray-500">Delivery</dt><dd>{delivery?.name} ({delivery?.eta}){giftWrap ? ', gift wrapped' : ''}</dd>
-                <dt className="text-gray-500">Payment</dt><dd>{methodName}</dd>
-                <dt className="text-gray-500">Items</dt><dd>{items.length}</dd>
-                <dt className="text-gray-500">Total</dt><dd className="font-bold">{formatCurrency(payable)}</dd>
+            <>
+              <h2 className="mb-3 text-lg font-bold sm:text-xl">Review your order</h2>
+              <dl className="divide-y divide-ink-100 text-sm">
+                {review.map(([label, value, step]) => (
+                  <div key={label} className="flex items-start gap-4 py-4">
+                    <div className="min-w-0 flex-1"><dt className="text-ink-500">{label}</dt><dd className="mt-0.5 font-medium text-ink-900">{value}</dd></div>
+                    <button type="button" onClick={() => setCurrentStep(step)} className="link" aria-label={`Change ${label.toLowerCase()}`}>Change</button>
+                  </div>
+                ))}
+                <div className="flex justify-between py-4"><dt className="text-ink-500">Items</dt><dd className="font-medium text-ink-900">{items.length}</dd></div>
               </dl>
-              <div className="flex gap-3 mt-6">
-                <button onClick={() => setCurrentStep(3)} className="px-6 py-2 border rounded-lg">Back</button>
-                <button onClick={handlePlaceOrder} disabled={placing}
-                  className="flex-1 bg-orange-500 text-white py-3 rounded-lg font-semibold hover:bg-orange-600 disabled:opacity-60">
-                  {placing ? 'Processing...' : paymentMethod === 'CASH_ON_DELIVERY'
-                    ? `Place Order · ${formatCurrency(payable)}` : `Pay ${formatCurrency(payable)}`}
-                </button>
+              <div className="mt-4 flex gap-3">
+                {backTo(3)}
+                <Button size="lg" className="flex-1" onClick={handlePlaceOrder} loading={placing}>
+                  {placing ? 'Processing...' : paymentMethod === 'CASH_ON_DELIVERY' ? `Place order · ${formatCurrency(payable)}` : `Pay ${formatCurrency(payable)}`}
+                </Button>
               </div>
-            </div>
+            </>
           )}
         </div>
-
-        <div className="lg:col-span-1">
-          <OrderSummary deliveryPreference={deliveryPreference} giftWrap={giftWrap} />
-        </div>
+        <OrderSummary deliveryPreference={deliveryPreference} giftWrap={giftWrap} />
       </div>
     </div>
   )

@@ -43,6 +43,7 @@ public class AddressRequest {
     
     private Boolean isDefault = false;
     
+    @Pattern(regexp = "^([0-9]{10})?$", message = "Alternate phone number must be 10 digits")
     private String alternatePhone;
     
     private String country = "India";

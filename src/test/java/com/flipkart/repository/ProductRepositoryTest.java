@@ -54,6 +54,14 @@ class ProductRepositoryTest {
     }
 
     @Test
+    void keywordAlsoMatchesCategoryAndParentCategoryNames() {
+        assertThat(productRepository.filterProducts(null, null, null, null, null, "mobile"))
+                .extracting(Product::getName).containsExactly("Galaxy Phone"); // category name, inactive product left out
+        assertThat(productRepository.filterProducts(null, null, null, null, null, "electronics"))
+                .extracting(Product::getName).containsExactlyInAnyOrder("Galaxy Phone", "Laptop Pro"); // parent category too
+    }
+
+    @Test
     void decrementStockOnlySucceedsWhenEnoughIsLeft() {
         assertThat(productRepository.decrementStock(phone.getId(), 3)).isEqualTo(1);
         assertThat(productRepository.decrementStock(phone.getId(), 3)).isEqualTo(0); // only 2 left

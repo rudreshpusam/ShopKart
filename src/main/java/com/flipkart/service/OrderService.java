@@ -40,6 +40,9 @@ public class OrderService {
     /** Orders at or above this amount ship free. */
     private static final BigDecimal FREE_SHIPPING_THRESHOLD = BigDecimal.valueOf(500);
     private static final BigDecimal STANDARD_SHIPPING = BigDecimal.valueOf(40);
+    /** Added to the shipping charge for the faster delivery options. */
+    static final BigDecimal EXPRESS_EXTRA = BigDecimal.valueOf(99);
+    static final BigDecimal SAME_DAY_EXTRA = BigDecimal.valueOf(199);
 
     private static final Set<OrderStatus> CANCELLABLE =
         EnumSet.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING);
@@ -52,6 +55,7 @@ public class OrderService {
     private final PaymentRepository paymentRepository;
     private final CouponService couponService;
     private final OrderEventProducer orderEventProducer;
+    private final DeliveryEstimateService deliveryEstimateService;
 
     private User getCurrentUser() {
         UserPrincipal p = (UserPrincipal) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -147,9 +151,9 @@ public class OrderService {
         BigDecimal shippingCharge = afterDiscount.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
             ? BigDecimal.ZERO : STANDARD_SHIPPING;
         if ("EXPRESS".equalsIgnoreCase(request.getDeliveryPreference())) {
-            shippingCharge = shippingCharge.add(BigDecimal.valueOf(99));
+            shippingCharge = shippingCharge.add(EXPRESS_EXTRA);
         } else if ("SAME_DAY".equalsIgnoreCase(request.getDeliveryPreference())) {
-            shippingCharge = shippingCharge.add(BigDecimal.valueOf(199));
+            shippingCharge = shippingCharge.add(SAME_DAY_EXTRA);
         }
 
         Order order = new Order();
@@ -165,11 +169,12 @@ public class OrderService {
         order.setTotalItems(totalItems);
         order.setPaymentMethod(paymentMethod);
         order.setPaymentStatus(PaymentStatus.PENDING);
-        // Cash on delivery is confirmed straight away; online orders wait for /api/payments/process
+        // Cash on delivery is confirmed straight away; online orders wait until the payment is approved (PaymentService)
         order.setStatus(paymentMethod == PaymentMethod.CASH_ON_DELIVERY ? OrderStatus.CONFIRMED : OrderStatus.PENDING);
         order.setOrderNotes(request.getOrderNotes());
         order.setGiftWrap(Boolean.TRUE.equals(request.getGiftWrap()));
         order.setGiftMessage(request.getGiftMessage());
+        order.setExpectedDeliveryDate(deliveryEstimateService.estimate(request.getDeliveryPreference(), LocalDateTime.now()));
         items.forEach(oi -> oi.setOrder(order));
         orderRepository.save(order);
 
@@ -294,6 +299,10 @@ public class OrderService {
             order.setPaymentStatus(PaymentStatus.REFUNDED);
         } else if (order.getPaymentStatus() == PaymentStatus.PENDING) {
             order.setPaymentStatus(PaymentStatus.CANCELLED);
+            // An online payment still waiting for approval ends with the order
+            paymentRepository.findByOrderIdForUpdate(order.getId())
+                .filter(payment -> payment.getStatus() == PaymentStatus.PENDING)
+                .ifPresent(payment -> payment.setStatus(PaymentStatus.CANCELLED));
         }
     }
 
@@ -437,6 +446,7 @@ public class OrderService {
             .billingAddress(formatAddress(order.getBillingAddress()))
             .orderDate(order.getOrderDate())
             .deliveryDate(order.getDeliveryDate())
+            .expectedDeliveryDate(deliveryEstimateService.expectedDate(order))
             .cancellationDate(order.getCancellationDate())
             .trackingNumber(order.getTrackingNumber())
             .courierName(order.getCourierName())
@@ -473,7 +483,7 @@ public class OrderService {
             + "h1{color:#2874f0}table{width:100%;border-collapse:collapse;margin-top:16px}"
             + "th,td{border:1px solid #ddd;padding:8px}th{background:#f1f3f6;text-align:left}"
             + ".totals td{border:none;padding:4px 8px}.muted{color:#666;font-size:13px}</style></head><body>"
-            + "<h1>Flipkart Clone &mdash; Tax Invoice</h1>"
+            + "<h1>Shopkart &mdash; Tax Invoice</h1>"
             + "<p><b>Order:</b> " + esc(order.getOrderNumber()) + "<br><b>Date:</b> "
             + (order.getOrderDate() != null ? order.getOrderDate().format(fmt) : "") + "<br><b>Status:</b> " + order.getStatus()
             + "<br><b>Payment:</b> " + (order.getPaymentMethod() != null ? order.getPaymentMethod() : "") + " ("

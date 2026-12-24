@@ -1,11 +1,13 @@
 import React, { useEffect, Suspense, lazy } from 'react'
-import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
+import { Routes, Route, useLocation, Navigate, Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Toaster } from 'react-hot-toast'
 
 // Components
 import Navbar from './components/Navbar/Navbar'
+import StaffBar from './components/Navbar/StaffBar'
 import Footer from './components/Common/Footer'
+import MiniCart from './components/Cart/MiniCart'
+import Logo from './components/Common/Logo'
 import Loader from './components/Common/Loader'
 import ErrorBoundary from './components/Common/ErrorBoundary'
 
@@ -14,8 +16,7 @@ import { fetchCart } from './redux/slices/cartSlice'
 import { fetchWishlist } from './redux/slices/wishlistSlice'
 import { fetchCategories } from './redux/slices/categorySlice'
 
-// Styles
-import './App.css'
+import { HOME, LOGIN, accountType } from './utils/roles'
 
 // Lazy loaded pages for better performance
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -32,6 +33,7 @@ const WishlistPage = lazy(() => import('./pages/WishlistPage'))
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'))
+const DemoPaymentPage = lazy(() => import('./pages/DemoPaymentPage'))
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'))
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
@@ -58,45 +60,47 @@ const PageLoader = () => (
 
 function App() {
   const dispatch = useDispatch()
-  const { pathname } = useLocation()
-  const isAdminPage = pathname.startsWith('/admin')
-  const { isAuthenticated } = useSelector((state) => state.auth)
-  const { user } = useSelector((state) => state.auth)
-  const isAdmin = !!user?.roles?.includes('ROLE_ADMIN')
-  const isSeller = !!user?.roles?.includes('ROLE_SELLER')
+  const { pathname, search } = useLocation()
+  const { isAuthenticated, user } = useSelector((state) => state.auth)
+  const type = isAuthenticated ? accountType(user) : null
+  const isStaff = type === 'SELLER' || type === 'ADMIN'
+  const isStaffLogin = pathname === LOGIN.SELLER || pathname === LOGIN.ADMIN
+  const isAdminPage = type === 'ADMIN' && pathname.startsWith('/admin') // has its own sidebar
 
-  // Shopping pages are for customers: guests go to login, admins go to their panel
-  const customerOnly = (page) => (!isAuthenticated ? <LoginPage /> : isAdmin ? <Navigate to="/admin" replace /> : page)
+  // Sellers and admins work in their own area; the store is for customers and visitors
+  const store = (page) => (isStaff ? <Navigate to={HOME[type]} replace /> : page)
+  const signIn = (portal) => <Navigate to={LOGIN[portal]} replace state={{ from: pathname + search }} />
+  const customerOnly = (page) => (isAuthenticated ? store(page) : signIn('CUSTOMER'))
 
-  // Load initial data when authenticated
   useEffect(() => {
-    if (isAuthenticated && !isAdmin) {
+    if (type === 'CUSTOMER') {
       dispatch(fetchCart())
       dispatch(fetchWishlist())
     }
-    dispatch(fetchCategories())
-  }, [isAuthenticated, isAdmin, dispatch])
-
+    if (!isStaff) dispatch(fetchCategories())
+  }, [type, isStaff, dispatch])
 
   return (
     <ErrorBoundary>
-      <div className="app">
+      <div className="flex min-h-screen flex-col">
         <ScrollToTop />
         
-        {/* Navbar - Hide on admin pages */}
-        {!isAdminPage && <Navbar />}
+        {!isAdminPage && !isStaffLogin && (isStaff ? <StaffBar /> : <Navbar />)}
+        {isStaffLogin && <div className="container pt-8"><Link to="/" className="inline-block rounded-lg" aria-label="Shopkart home"><Logo /></Link></div>}
         
         {/* Main Content */}
-        <main className="min-h-screen">
+        <main className="flex-1">
           <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Public Routes */}
-              <Route path="/" element={<HomePage />} />
-              <Route path="/products" element={<ProductListPage />} />
-              <Route path="/product/:id" element={<ProductDetailPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/categories" element={<CategoriesPage />} />
+              <Route path="/" element={store(<HomePage />)} />
+              <Route path="/products" element={store(<ProductListPage />)} />
+              <Route path="/product/:id" element={store(<ProductDetailPage />)} />
+              <Route path="/login" element={<LoginPage key="customer" />} />
+              <Route path="/seller/login" element={<LoginPage key="seller" portal="SELLER" />} />
+              <Route path="/admin/login" element={<LoginPage key="admin" portal="ADMIN" />} />
+              <Route path="/register" element={store(<RegisterPage />)} />
+              <Route path="/categories" element={store(<CategoriesPage />)} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               
@@ -106,7 +110,7 @@ function App() {
               <Route 
                 path="/profile" 
                 element={
-                  isAuthenticated ? <ProfilePage /> : <LoginPage />
+                  isAuthenticated ? <ProfilePage /> : signIn('CUSTOMER')
                 } 
               />
               <Route path="/orders" element={customerOnly(<OrdersPage />)} />
@@ -114,16 +118,15 @@ function App() {
               <Route path="/wishlist" element={customerOnly(<WishlistPage />)} />
               
               <Route path="/track-order" element={customerOnly(<TrackOrderPage />)} />
+              <Route path="/pay/:orderId" element={customerOnly(<DemoPaymentPage />)} />
               <Route path="/payments" element={customerOnly(<PaymentsPage />)} />
-              <Route path="/seller" element={!isAuthenticated ? <LoginPage /> : isSeller ? <SellerDashboard /> : <Navigate to="/" replace />} />
+              <Route path="/seller" element={!isAuthenticated ? signIn('SELLER') : type === 'SELLER' ? <SellerDashboard /> : <Navigate to={HOME[type]} replace />} />
 
               {/* Admin Routes */}
               <Route 
                 path="/admin/*" 
                 element={
-                  isAuthenticated && user?.roles?.includes('ROLE_ADMIN') 
-                    ? <AdminDashboard /> 
-                    : <NotFoundPage />
+                  !isAuthenticated ? signIn('ADMIN') : type === 'ADMIN' ? <AdminDashboard /> : store(<NotFoundPage />)
                 } 
               />
               
@@ -133,45 +136,8 @@ function App() {
           </Suspense>
         </main>
         
-        {/* Footer - Hide on admin pages */}
-        {!isAdminPage && <Footer />}
-        
-        {/* Toast Notifications */}
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: '#363636',
-              color: '#fff',
-              fontSize: '14px',
-              borderRadius: '8px',
-              padding: '12px 16px'
-            },
-            success: {
-              iconTheme: {
-                primary: '#4ade80',
-                secondary: '#fff'
-              },
-              style: {
-                background: '#f0fdf4',
-                color: '#166534',
-                border: '1px solid #bbf7d0'
-              }
-            },
-            error: {
-              iconTheme: {
-                primary: '#f87171',
-                secondary: '#fff'
-              },
-              style: {
-                background: '#fef2f2',
-                color: '#991b1b',
-                border: '1px solid #fecaca'
-              }
-            }
-          }}
-        />
+        {!isAdminPage && !isStaff && !isStaffLogin && <Footer />}
+        <MiniCart />
       </div>
     </ErrorBoundary>
   )

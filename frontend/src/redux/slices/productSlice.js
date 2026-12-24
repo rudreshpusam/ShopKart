@@ -35,13 +35,19 @@ export const fetchProducts = createAsyncThunk('products/fetchAll',
            minPrice, maxPrice, brand, minRating } = {}, thunkAPI) => {
   try {
     let response
+    const filterCall = () => productService.filterProducts({
+      keyword: search, categoryId: category, minPrice, maxPrice, brand, minRating
+    })
     const hasFilters = search || category || minPrice || maxPrice || brand || minRating
-    if (deals) {
+    if (deals && hasFilters) {
+      // Deals that also match the filters
+      const [dealList, matches] = await Promise.all([productService.getDeals(), filterCall()])
+      const matching = new Set(matches.map((p) => p.id))
+      response = dealList.filter((p) => matching.has(p.id))
+    } else if (deals) {
       response = await productService.getDeals()
     } else if (hasFilters) {
-      response = await productService.filterProducts({
-        keyword: search, categoryId: category, minPrice, maxPrice, brand, minRating
-      })
+      response = await filterCall()
     } else {
       response = await productService.getAllProducts(page, size, sort)
     }

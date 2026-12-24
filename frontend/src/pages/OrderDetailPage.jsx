@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { useParams, Link, useSearchParams } from 'react-router-dom'
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import orderService from '../services/orderService'
 import paymentService from '../services/paymentService'
 import { errorMessage } from '../services/api'
-import { FiTruck, FiMapPin, FiCreditCard, FiDownload, FiXCircle, FiRotateCcw, FiGift, FiArrowLeft } from 'react-icons/fi'
+import { FiTruck, FiMapPin, FiCreditCard, FiDownload, FiXCircle, FiRotateCcw, FiGift, FiArrowLeft, FiPackage } from 'react-icons/fi'
 import StatusBadge from '../components/Common/StatusBadge'
 import Loader from '../components/Common/Loader'
 import OrderTimeline from '../components/Order/OrderTimeline'
 import PaymentDetailsForm, { emptyPaymentDetails, validatePaymentDetails, buildPaymentRequest } from '../components/Payment/PaymentDetailsForm'
-import { formatCurrency, formatDateShort, formatDateTime } from '../utils/formatters'
+import ProductImage from '../components/ui/ProductImage'
+import { Alert, Button, EmptyState, Field } from '../components/ui'
+import { formatCurrency, formatDateShort, formatDateTime, formatPaymentMethod } from '../utils/formatters'
 import toast from 'react-hot-toast'
 
 const RETURN_REASONS = ['Damaged or defective product', 'Wrong item delivered', 'Item not as described', 'Size or fit issue', 'No longer needed']
@@ -17,6 +19,7 @@ const RETURN_WINDOW_DAYS = 7
 const OrderDetailPage = () => {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const [order, setOrder] = useState(null)
   const [payment, setPayment] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -107,25 +110,28 @@ const OrderDetailPage = () => {
     }
     setBusy(true)
     try {
-      await paymentService.processPayment(buildPaymentRequest(order, payMethod, payDetails))
+      const started = await paymentService.processPayment(buildPaymentRequest(order, payMethod, payDetails))
+      if (started.status === 'PENDING') {
+        navigate(`/pay/${order.id}`)
+        return
+      }
       toast.success('Payment successful! Your order is confirmed.')
       setShowPay(false)
       setPayDetails(emptyPaymentDetails)
       await loadOrder()
     } catch (error) {
       toast.error(errorMessage(error, 'Payment failed'))
+      loadOrder()
     } finally {
       setBusy(false)
     }
   }
 
-  if (loading) return <div className="container mx-auto px-4 py-8"><Loader /></div>
+  if (loading) return <Loader />
   if (!order) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <h2 className="text-2xl font-bold mb-2">Order not found</h2>
-        <p className="text-gray-500 mb-4">{loadError}</p>
-        <Link to="/orders" className="text-blue-600 underline">Back to my orders</Link>
+      <div className="container py-12">
+        <EmptyState icon={<FiPackage />} title="Order not found" text={loadError}><Button to="/orders">Back to my orders</Button></EmptyState>
       </div>
     )
   }
@@ -137,138 +143,117 @@ const OrderDetailPage = () => {
   const needsPayment = order.paymentMethod !== 'CASH_ON_DELIVERY' &&
     ['PENDING', 'FAILED'].includes(order.paymentStatus) && !['CANCELLED', 'RETURNED'].includes(order.status)
 
+  const row = 'flex items-center justify-between gap-4'
+
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      <Link to="/orders" className="inline-flex items-center text-blue-600 mb-4"><FiArrowLeft className="mr-1" /> My Orders</Link>
+    <div className="container max-w-5xl space-y-6 py-8 sm:py-10">
+      <Link to="/orders" className="link inline-flex items-center gap-1.5 text-sm"><FiArrowLeft /> My orders</Link>
 
       {searchParams.get('placed') && order.status !== 'CANCELLED' && (
-        <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg p-4 mb-6">
-          🎉 Thank you! Your order has been placed. A confirmation email is on its way.
-        </div>
+        <Alert tone="success"><strong className="block text-base">Thank you! Your order has been placed.</strong> A confirmation email is on its way.</Alert>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-bold">Order #{order.orderNumber}</h2>
-          <p className="text-gray-500">Placed on {formatDateTime(order.orderDate)}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="break-all text-xl font-extrabold sm:text-3xl">Order #{order.orderNumber}</h1>
+            <StatusBadge status={order.status} />
+          </div>
+          <p className="mt-1 text-sm text-ink-500">Placed on {formatDateTime(order.orderDate)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <StatusBadge status={order.status} className="text-sm" />
-          <button onClick={handleInvoice} className="flex items-center gap-1 px-4 py-2 border rounded-lg hover:bg-gray-50 text-sm">
-            <FiDownload /> Invoice
-          </button>
-          {canCancel && (
-            <button onClick={handleCancel} disabled={busy} className="flex items-center gap-1 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 text-sm disabled:opacity-50">
-              <FiXCircle /> Cancel Order
-            </button>
-          )}
-          {canReturn && !showReturn && (
-            <button onClick={() => setShowReturn(true)} className="flex items-center gap-1 px-4 py-2 border border-orange-300 text-orange-600 rounded-lg hover:bg-orange-50 text-sm">
-              <FiRotateCcw /> Return
-            </button>
-          )}
+          <Button variant="secondary" size="sm" onClick={handleInvoice} icon={<FiDownload />}>Invoice</Button>
+          {canReturn && !showReturn && <Button variant="secondary" size="sm" onClick={() => setShowReturn(true)} icon={<FiRotateCcw />}>Return</Button>}
+          {canCancel && <Button variant="dangerSoft" size="sm" onClick={handleCancel} disabled={busy} icon={<FiXCircle />}>Cancel order</Button>}
         </div>
       </div>
 
       {needsPayment && (
-        <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-4 mb-6">
+        <section aria-label="Payment needed" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-yellow-800">
-              {order.paymentStatus === 'FAILED' ? 'Your last payment attempt failed.' : 'Payment is pending for this order.'}{' '}
+            <p className="text-sm text-amber-900">
+              <strong>{order.paymentStatus === 'FAILED' ? `${payment?.gatewayResponse || 'Your last payment attempt failed'}.` : 'Payment is pending for this order.'}</strong>{' '}
               Pay {formatCurrency(order.finalAmount)} to confirm it.
             </p>
-            {!showPay && <button onClick={() => setShowPay(true)} className="bg-orange-500 text-white px-4 py-2 rounded-lg">Pay Now</button>}
+            {!showPay && <Button variant="accent" onClick={() => setShowPay(true)}>Pay now</Button>}
           </div>
           {showPay && (
-            <form onSubmit={handlePay} className="mt-4 bg-white rounded-lg p-4">
-              <PaymentDetailsForm method={payMethod} onMethodChange={setPayMethod} details={payDetails}
-                onDetailsChange={setPayDetails} allowCod={false} />
-              <div className="flex gap-3 mt-4">
-                <button type="button" onClick={() => setShowPay(false)} className="px-4 py-2 border rounded-lg">Later</button>
-                <button type="submit" disabled={busy} className="flex-1 bg-orange-500 text-white py-2 rounded-lg font-semibold disabled:opacity-50">
-                  {busy ? 'Processing...' : `Pay ${formatCurrency(order.finalAmount)}`}
-                </button>
+            <form onSubmit={handlePay} className="mt-4 rounded-2xl bg-white p-4 sm:p-5">
+              <PaymentDetailsForm method={payMethod} onMethodChange={setPayMethod} details={payDetails} onDetailsChange={setPayDetails} allowCod={false} />
+              <div className="mt-5 flex gap-3">
+                <Button variant="secondary" onClick={() => setShowPay(false)}>Later</Button>
+                <Button type="submit" className="flex-1" loading={busy}>{busy ? 'Processing...' : `Pay ${formatCurrency(order.finalAmount)}`}</Button>
               </div>
             </form>
           )}
-        </div>
+        </section>
       )}
 
       {showReturn && (
-        <form onSubmit={handleReturn} className="bg-white rounded-lg shadow-md p-6 mb-6 space-y-3">
-          <h3 className="font-bold text-lg">Return this order</h3>
-          <p className="text-sm text-gray-500">Returns are accepted until {formatDateShort(returnUntil)}. The full amount is refunded to your original payment method.</p>
-          <select value={returnReason} onChange={(e) => setReturnReason(e.target.value)} className="w-full px-3 py-2 border rounded-lg">
-            {RETURN_REASONS.map((r) => <option key={r}>{r}</option>)}
-          </select>
-          <textarea value={returnNote} onChange={(e) => setReturnNote(e.target.value)} rows={2} maxLength={250}
-            placeholder="Tell us more (optional)" className="w-full px-3 py-2 border rounded-lg" />
+        <form onSubmit={handleReturn} className="card space-y-4 p-5 sm:p-6">
+          <div>
+            <h2 className="text-lg font-bold">Return this order</h2>
+            <p className="mt-1 text-sm text-ink-500">Returns are accepted until {formatDateShort(returnUntil)}. The full amount is refunded to your original payment method.</p>
+          </div>
+          <Field label="Reason">
+            <select value={returnReason} onChange={(e) => setReturnReason(e.target.value)} className="input">{RETURN_REASONS.map((r) => <option key={r}>{r}</option>)}</select>
+          </Field>
+          <Field label="Tell us more (optional)"><textarea value={returnNote} onChange={(e) => setReturnNote(e.target.value)} rows={2} maxLength={250} className="input" /></Field>
           <div className="flex gap-3">
-            <button type="button" onClick={() => setShowReturn(false)} className="px-4 py-2 border rounded-lg">Cancel</button>
-            <button type="submit" disabled={busy} className="bg-orange-500 text-white px-6 py-2 rounded-lg disabled:opacity-50">Request Return</button>
+            <Button variant="secondary" onClick={() => setShowReturn(false)}>Cancel</Button>
+            <Button type="submit" disabled={busy}>Request return</Button>
           </div>
         </form>
       )}
 
-      <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+      <section aria-label="Tracking" className="card p-5 sm:p-7">
         <OrderTimeline order={order} />
         {order.trackingNumber && (
-          <p className="mt-4 text-sm text-gray-600 flex items-center gap-2">
-            <FiTruck /> {order.courierName} · Tracking number <span className="font-mono font-semibold">{order.trackingNumber}</span>
-          </p>
+          <p className="mt-6 flex flex-wrap items-center gap-2 border-t border-ink-100 pt-4 text-sm"><FiTruck /> {order.courierName} · Tracking number <span className="font-mono font-semibold text-ink-900">{order.trackingNumber}</span></p>
         )}
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 bg-white rounded-lg shadow-md p-6">
-          <h3 className="font-bold text-lg mb-4">Items</h3>
-          <div className="divide-y">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <section className="card p-5 sm:p-6">
+          <h2 className="text-lg font-bold">Items</h2>
+          <ul className="mt-2 divide-y divide-ink-100">
             {order.items?.map((item) => (
-              <div key={`${item.productId}-${item.size}-${item.color}`} className="flex items-center gap-4 py-3">
-                <img src={item.productImage || 'https://placehold.co/60x60?text=No+Image'} alt={item.productName}
-                  className="w-16 h-16 object-contain rounded bg-gray-50" />
-                <div className="flex-1 min-w-0">
-                  <Link to={`/product/${item.productId}`} className="font-medium hover:text-blue-600">{item.productName}</Link>
-                  <p className="text-sm text-gray-500">
-                    Qty {item.quantity} × {formatCurrency(item.price)}
-                    {item.size ? ` · Size ${item.size}` : ''}{item.color ? ` · ${item.color}` : ''}
-                  </p>
-                  {order.status === 'DELIVERED' && (
-                    <Link to={`/product/${item.productId}`} className="text-xs text-blue-600">Rate & review this product</Link>
-                  )}
+              <li key={`${item.productId}-${item.size}-${item.color}`} className="flex items-center gap-4 py-4 last:pb-0">
+                <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl sm:h-20 sm:w-20"><ProductImage src={item.productImage} name={item.productName} /></span>
+                <div className="min-w-0 flex-1">
+                  <Link to={`/product/${item.productId}`} className="font-semibold text-ink-900 hover:text-brand-600">{item.productName}</Link>
+                  <p className="mt-0.5 text-sm text-ink-500">Qty {item.quantity} × {formatCurrency(item.price)}{item.size ? ` · Size ${item.size}` : ''}{item.color ? ` · ${item.color}` : ''}</p>
+                  {order.status === 'DELIVERED' && <Link to={`/product/${item.productId}`} className="link text-xs">Rate & review this product</Link>}
                 </div>
-                <p className="font-semibold">{formatCurrency(item.totalPrice)}</p>
-              </div>
+                <p className="font-semibold text-ink-900">{formatCurrency(item.totalPrice)}</p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
 
         <div className="space-y-6">
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <h3 className="font-bold mb-3 flex items-center gap-2"><FiMapPin /> Delivery Address</h3>
-            <p className="text-sm text-gray-600 whitespace-pre-line">{order.shippingAddress || '—'}</p>
-          </div>
-
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <h3 className="font-bold mb-3 flex items-center gap-2"><FiCreditCard /> Payment</h3>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span>Method</span><span>{order.paymentMethod?.replace(/_/g, ' ')}</span></div>
-              <div className="flex justify-between"><span>Status</span><StatusBadge status={order.paymentStatus} /></div>
-              {payment?.transactionId && <div className="flex justify-between"><span>Transaction</span><span className="font-mono text-xs">{payment.transactionId}</span></div>}
-              {payment?.refundAmount && <div className="flex justify-between text-green-700"><span>Refunded</span><span>{formatCurrency(payment.refundAmount)}</span></div>}
-              <hr />
-              <div className="flex justify-between"><span>Items total</span><span>{formatCurrency(order.totalAmount)}</span></div>
-              {Number(order.discount) > 0 && <div className="flex justify-between text-green-600"><span>Discount</span><span>-{formatCurrency(order.discount)}</span></div>}
-              <div className="flex justify-between"><span>Delivery</span><span>{Number(order.shippingCharge) ? formatCurrency(order.shippingCharge) : 'FREE'}</span></div>
-              <div className="flex justify-between font-bold text-base border-t pt-2"><span>Total</span><span>{formatCurrency(order.finalAmount)}</span></div>
-            </div>
-          </div>
-
+          <section className="card p-5 text-sm">
+            <h2 className="mb-3 flex items-center gap-2 text-base font-bold"><FiMapPin className="text-brand-600" /> Delivery address</h2>
+            <p className="whitespace-pre-line">{order.shippingAddress || '—'}</p>
+          </section>
+          <section className="card p-5 text-sm">
+            <h2 className="mb-3 flex items-center gap-2 text-base font-bold"><FiCreditCard className="text-brand-600" /> Payment</h2>
+            <dl className="space-y-2.5">
+              <div className={row}><dt className="text-ink-500">Method</dt><dd>{formatPaymentMethod(order.paymentMethod)}</dd></div>
+              <div className={row}><dt className="text-ink-500">Status</dt><dd><StatusBadge status={order.paymentStatus} /></dd></div>
+              {payment?.transactionId && <div className={row}><dt className="text-ink-500">Transaction</dt><dd className="break-all text-right font-mono text-xs">{payment.transactionId}</dd></div>}
+              {payment?.refundAmount && <div className={`${row} text-emerald-700`}><dt>Refunded</dt><dd>{formatCurrency(payment.refundAmount)}</dd></div>}
+              <div className={`${row} border-t border-ink-100 pt-3`}><dt className="text-ink-500">Items total</dt><dd>{formatCurrency(order.totalAmount)}</dd></div>
+              {Number(order.discount) > 0 && <div className={`${row} text-emerald-700`}><dt>Discount</dt><dd>-{formatCurrency(order.discount)}</dd></div>}
+              <div className={row}><dt className="text-ink-500">Delivery</dt><dd>{Number(order.shippingCharge) ? formatCurrency(order.shippingCharge) : 'FREE'}</dd></div>
+              <div className={`${row} border-t border-ink-100 pt-3 font-display text-lg font-extrabold text-ink-900`}><dt>Total</dt><dd>{formatCurrency(order.finalAmount)}</dd></div>
+            </dl>
+          </section>
           {(order.giftWrap || order.orderNotes) && (
-            <div className="bg-white rounded-lg shadow-md p-6 text-sm space-y-2">
-              {order.giftWrap && <p className="flex items-center gap-2"><FiGift /> Gift wrapped{order.giftMessage ? `: “${order.giftMessage}”` : ''}</p>}
-              {order.orderNotes && <p className="text-gray-600 whitespace-pre-line">{order.orderNotes}</p>}
-            </div>
+            <section className="card space-y-2 p-5 text-sm">
+              {order.giftWrap && <p className="flex items-center gap-2"><FiGift className="text-brand-600" /> Gift wrapped{order.giftMessage ? `: “${order.giftMessage}”` : ''}</p>}
+              {order.orderNotes && <p className="whitespace-pre-line text-ink-600">{order.orderNotes}</p>}
+            </section>
           )}
         </div>
       </div>

@@ -5,8 +5,8 @@ import { fetchProducts } from '../redux/slices/productSlice'
 import productService from '../services/productService'
 import ProductCard from '../components/ProductCard/ProductCard'
 import Pagination from '../components/Common/Pagination'
-import Loader from '../components/Common/Loader'
-import { FiFilter, FiX, FiGrid, FiList } from 'react-icons/fi'
+import { Alert, Button, EmptyState, Field, ProductGridSkeleton } from '../components/ui'
+import { FiSliders, FiX, FiGrid, FiList, FiSearch } from 'react-icons/fi'
 
 const PAGE_SIZE = 20
 
@@ -88,6 +88,7 @@ const ProductListPage = () => {
   const clearFilters = () => {
     const next = new URLSearchParams()
     if (search) next.set('search', search)
+    if (deals) next.set('deals', 'true')
     setSearchParams(next)
   }
 
@@ -106,126 +107,107 @@ const ProductListPage = () => {
   const title = search ? `Results for "${search}"`
     : deals ? 'Deals of the Day'
       : categoryName || 'All Products'
-  const activeFilterCount = Object.values(filters).filter(Boolean).length + (category && search ? 1 : 0)
+  const activeFilterCount = Object.values(filters).filter(Boolean).length + (category && (search || deals) ? 1 : 0)
 
-  return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">{title}</h1>
-        <p className="text-gray-500 mt-1">{totalItems} products found</p>
-      </div>
-
-      <div className="bg-white rounded-lg shadow-md p-4 mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className="flex items-center space-x-2 px-4 py-2 border rounded-lg hover:bg-gray-50"
-          >
-            <FiFilter /> <span>Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}</span>
-          </button>
-
-          <div className="flex items-center gap-3 flex-wrap">
-            <select
-              value={category}
-              onChange={(e) => setParam('category', e.target.value)}
-              className="px-4 py-2 border rounded-lg focus:outline-none"
-              disabled={deals}
-            >
-              <option value="">All Categories</option>
-              {(categories || []).map((c) => (
-                <option key={c.id} value={c.id}>{c.parentId ? `— ${c.name}` : c.name}</option>
-              ))}
-            </select>
-
-            <select
-              value={sort}
-              onChange={(e) => setParam('sort', e.target.value)}
-              className="px-4 py-2 border rounded-lg focus:outline-none"
-            >
-              {sortOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 rounded ${viewMode === 'grid' ? 'bg-blue-100 text-blue-600' : 'text-gray-400'}`}
-              aria-label="Grid view"
-            >
-              <FiGrid size={20} />
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-2 rounded ${viewMode === 'list' ? 'bg-blue-100 text-blue-600' : 'text-gray-400'}`}
-              aria-label="List view"
-            >
-              <FiList size={20} />
-            </button>
-          </div>
+  // Remounting the price boxes when the URL changes keeps them in step with "Clear" and the back button
+  const filterPanel = (
+    <div className="space-y-5">
+      <Field label="Category">
+        <select value={category} onChange={(e) => setParam('category', e.target.value)} className="input">
+          <option value="">All categories</option>
+          {(categories || []).map((c) => <option key={c.id} value={c.id}>{c.parentId ? `— ${c.name}` : c.name}</option>)}
+        </select>
+      </Field>
+      <fieldset>
+        <legend className="label">Price (₹)</legend>
+        <div className="flex items-center gap-2">
+          <input key={`min-${filters.minPrice}`} type="number" min="0" placeholder="Min" aria-label="Minimum price" defaultValue={filters.minPrice}
+            onBlur={(e) => e.target.value !== filters.minPrice && setParam('minPrice', e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && setParam('minPrice', e.target.value)} className="input" />
+          <span className="text-ink-400">–</span>
+          <input key={`max-${filters.maxPrice}`} type="number" min="0" placeholder="Max" aria-label="Maximum price" defaultValue={filters.maxPrice}
+            onBlur={(e) => e.target.value !== filters.maxPrice && setParam('maxPrice', e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && setParam('maxPrice', e.target.value)} className="input" />
         </div>
-
-        {showFilters && (
-          <div className="mt-4 pt-4 border-t grid grid-cols-1 md:grid-cols-5 gap-4">
-            <input type="number" min="0" placeholder="Min Price (₹)" defaultValue={filters.minPrice}
-              onBlur={(e) => setParam('minPrice', e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && setParam('minPrice', e.target.value)}
-              className="px-3 py-2 border rounded" />
-            <input type="number" min="0" placeholder="Max Price (₹)" defaultValue={filters.maxPrice}
-              onBlur={(e) => setParam('maxPrice', e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && setParam('maxPrice', e.target.value)}
-              className="px-3 py-2 border rounded" />
-            <select value={filters.brand} onChange={(e) => setParam('brand', e.target.value)}
-              className="px-3 py-2 border rounded">
-              <option value="">All Brands</option>
-              {brands.map((b) => <option key={b} value={b}>{b}</option>)}
-            </select>
-            <select value={filters.minRating} onChange={(e) => setParam('minRating', e.target.value)}
-              className="px-3 py-2 border rounded">
-              <option value="">All Ratings</option>
-              <option value="4">4★ & above</option>
-              <option value="3">3★ & above</option>
-              <option value="2">2★ & above</option>
-            </select>
-            <button onClick={clearFilters} className="text-red-500 hover:text-red-700 flex items-center">
-              <FiX className="mr-1" /> Clear Filters
-            </button>
-          </div>
-        )}
-      </div>
-
-      {error && <div className="bg-red-50 text-red-700 rounded-lg p-4 mb-6">{error}</div>}
-
-      {loading ? <Loader /> : visible.length === 0 ? (
-        <div className="bg-white rounded-lg shadow-md p-12 text-center text-gray-500">
-          No products match these filters.
-          {(activeFilterCount > 0 || category) && (
-            <button onClick={clearFilters} className="block mx-auto mt-4 text-blue-600 underline">Clear filters</button>
-          )}
-        </div>
-      ) : (
-        <div className={viewMode === 'grid'
-          ? 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4'
-          : 'space-y-4'}
-        >
-          {visible.map((product) => (
-            <ProductCard key={product.id} product={product} viewMode={viewMode} />
+      </fieldset>
+      <Field label="Brand">
+        <select value={filters.brand} onChange={(e) => setParam('brand', e.target.value)} className="input">
+          <option value="">All brands</option>
+          {brands.map((b) => <option key={b} value={b}>{b}</option>)}
+        </select>
+      </Field>
+      <fieldset>
+        <legend className="label">Customer rating</legend>
+        <div className="space-y-1">
+          {[['', 'Any rating'], ['4', '4★ and above'], ['3', '3★ and above'], ['2', '2★ and above']].map(([value, text]) => (
+            <label key={text} className="flex min-h-[2.25rem] cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-ink-50">
+              <input type="radio" name="minRating" checked={filters.minRating === value} onChange={() => setParam('minRating', value)} /> {text}
+            </label>
           ))}
         </div>
-      )}
+      </fieldset>
+      {(activeFilterCount > 0 || category) && <Button variant="secondary" className="w-full" onClick={clearFilters} icon={<FiX />}>Clear filters</Button>}
+    </div>
+  )
+  const viewButton = (mode, label, icon) => (
+    <button type="button" onClick={() => setViewMode(mode)} aria-label={label} aria-pressed={viewMode === mode}
+      className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${viewMode === mode ? 'bg-white text-brand-600 shadow-card' : 'text-ink-500 hover:text-ink-900'}`}>{icon}</button>
+  )
 
-      {totalPages > 1 && (
-        <div className="mt-8">
-          <Pagination
-            currentPage={currentPage + 1}
-            totalPages={totalPages}
-            onPageChange={(page) => setCurrentPage(page - 1)}
-            totalItems={totalItems}
-            itemsPerPage={PAGE_SIZE}
-          />
+  return (
+    <div className="container py-8 sm:py-10">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-extrabold sm:text-3xl">{title}</h1>
+          <p className="mt-1 text-sm text-ink-500" aria-live="polite">{loading ? 'Loading products…' : `${totalItems} ${totalItems === 1 ? 'product' : 'products'}`}</p>
         </div>
-      )}
+        <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
+          <Button variant="secondary" className="lg:hidden" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} icon={<FiSliders />}>
+            Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          </Button>
+          <select value={sort} onChange={(e) => setParam('sort', e.target.value)} aria-label="Sort by" className="input min-w-0 flex-1 sm:w-52">
+            {sortOptions.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+          </select>
+          <div className="flex shrink-0 rounded-xl bg-ink-100 p-1">
+            {viewButton('grid', 'Grid view', <FiGrid size={18} />)}
+            {viewButton('list', 'List view', <FiList size={18} />)}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
+        <aside aria-label="Filters" className={`card p-5 lg:sticky lg:top-36 lg:block ${showFilters ? '' : 'hidden'}`}>
+          <h2 className="mb-4 text-base font-bold">Filters</h2>
+          {filterPanel}
+        </aside>
+
+        <div>
+          {error && <Alert className="mb-6">{error}</Alert>}
+
+          {loading ? <ProductGridSkeleton count={6} /> : visible.length === 0 ? (
+            <EmptyState icon={<FiSearch />} title="Nothing matches yet" text="Try a different search or remove a filter or two.">
+              {(activeFilterCount > 0 || category) && <Button onClick={clearFilters}>Clear filters</Button>}
+              <Button to="/products" variant="secondary">Browse everything</Button>
+            </EmptyState>
+          ) : (
+            <div className={viewMode === 'grid' ? 'grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3' : 'space-y-4'}>
+              {visible.map((product) => <ProductCard key={product.id} product={product} viewMode={viewMode} />)}
+            </div>
+          )}
+
+          {totalPages > 1 && (
+            <div className="mt-10">
+              <Pagination
+                currentPage={currentPage + 1}
+                totalPages={totalPages}
+                onPageChange={(page) => setCurrentPage(page - 1)}
+                totalItems={totalItems}
+                itemsPerPage={PAGE_SIZE}
+              />
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

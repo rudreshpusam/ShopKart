@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +66,9 @@ public class Order {
     private LocalDateTime orderDate;
     
     private LocalDateTime deliveryDate;
+    
+    /** Promised when the order was placed; null on orders older than this field. */
+    private LocalDate expectedDeliveryDate;
     
     private LocalDateTime cancellationDate;
     

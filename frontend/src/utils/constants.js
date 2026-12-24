@@ -3,7 +3,7 @@ export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/ap
 export const API_TIMEOUT = 10000
 
 // App Info
-export const APP_NAME = 'Flipkart Clone'
+export const APP_NAME = 'Shopkart'
 export const APP_VERSION = '1.0.0'
 export const APP_DESCRIPTION = 'Online Shopping - Best Deals on Electronics, Fashion & More'
 

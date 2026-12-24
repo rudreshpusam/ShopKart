@@ -2,7 +2,9 @@ package com.flipkart.repository;
 
 import com.flipkart.model.Payment;
 import com.flipkart.model.PaymentStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,6 +17,14 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     
     Optional<Payment> findByOrderId(Long orderId);
+    
+    /** Reads the latest row and locks it, so approving, cancelling and expiring can't overlap. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Payment p WHERE p.order.id = :orderId")
+    Optional<Payment> findByOrderIdForUpdate(@Param("orderId") Long orderId);
+    
+    @Query("SELECT p.order.id FROM Payment p WHERE p.status = 'PENDING' AND p.expiresAt < :now")
+    List<Long> findOrderIdsWithExpiredPayments(@Param("now") LocalDateTime now);
     
     Optional<Payment> findByTransactionId(String transactionId);
     

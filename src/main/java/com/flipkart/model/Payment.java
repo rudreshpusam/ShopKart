@@ -39,6 +39,9 @@ public class Payment {
     
     private LocalDateTime paymentDate;
     
+    /** Until when a PENDING online payment can be approved. */
+    private LocalDateTime expiresAt;
+    
     private LocalDateTime refundDate;
     
     private BigDecimal refundAmount;

@@ -26,4 +26,8 @@ public class PaymentResponse {
     private String refundStatus;
     private String currency;
     private String description;
+    /** Only while the payment is waiting for approval. */
+    private Long secondsLeft;
+    /** Shown on the demo bank page, for card and net banking payments waiting for approval. */
+    private String demoOtp;
 }

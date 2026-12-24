@@ -55,7 +55,7 @@ public class EmailService {
                 <body>
                     <h2>Order Confirmed!</h2>
                     <p>Your order <strong>%s</strong> has been confirmed.</p>
-                    <p>Thank you for shopping with Flipkart Clone!</p>
+                    <p>Thank you for shopping with Shopkart!</p>
                     <p>You can track your order using the order number.</p>
                 </body>
             </html>
@@ -66,12 +66,12 @@ public class EmailService {
 
     @Async
     public void sendWelcomeEmail(String to, String name) {
-        String subject = "Welcome to Flipkart Clone!";
+        String subject = "Welcome to Shopkart!";
         String htmlContent = String.format("""
             <html>
                 <body>
                     <h2>Welcome %s!</h2>
-                    <p>Thank you for registering with Flipkart Clone.</p>
+                    <p>Thank you for registering with Shopkart.</p>
                     <p>Start shopping now and enjoy great deals!</p>
                 </body>
             </html>

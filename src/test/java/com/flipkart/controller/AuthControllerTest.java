@@ -52,7 +52,7 @@ class AuthControllerTest extends ApiTestSupport {
     @Test
     void adminLoginHasOnlyAdminRole() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content(body(Map.of("email", ADMIN_EMAIL, "password", ADMIN_PASSWORD))))
+                        .content(body(Map.of("email", ADMIN_EMAIL, "password", ADMIN_PASSWORD, "portal", "ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles.length()").value(1))
                 .andExpect(jsonPath("$.roles[0]").value("ROLE_ADMIN"));

@@ -44,67 +44,25 @@ const Pagination = ({
   const startItem = (currentPage - 1) * itemsPerPage + 1
   const endItem = Math.min(currentPage * itemsPerPage, totalItems)
 
+  const step = 'icon-btn border border-ink-200 bg-white'
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between space-y-4 sm:space-y-0">
+    <nav aria-label="Pagination" className="flex flex-col items-center justify-between gap-4 sm:flex-row">
       {showTotal && totalItems > 0 && (
-        <p className="text-sm text-gray-600">
-          Showing <span className="font-semibold">{startItem}</span> to{' '}
-          <span className="font-semibold">{endItem}</span> of{' '}
-          <span className="font-semibold">{totalItems}</span> results
+        <p className="text-sm text-ink-500">
+          Showing <span className="font-semibold text-ink-800">{startItem}–{endItem}</span> of <span className="font-semibold text-ink-800">{totalItems}</span>
         </p>
       )}
-
-      <div className="flex items-center space-x-1">
-        {/* Previous Button */}
-        <button
-          onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage === 1}
-          className={`px-3 py-2 rounded-lg flex items-center space-x-1 transition-colors ${
-            currentPage === 1
-              ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-              : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300'
-          }`}
-        >
-          <FiChevronLeft size={16} />
-          <span className="hidden sm:inline text-sm">Previous</span>
-        </button>
-
-        {/* Page Numbers */}
-        <div className="flex items-center space-x-1">
-          {getPageNumbers().map((page, index) => (
-            page === '...' ? (
-              <span key={`dots-${index}`} className="px-2 text-gray-500">...</span>
-            ) : (
-              <button
-                key={page}
-                onClick={() => onPageChange(page)}
-                className={`w-10 h-10 rounded-lg text-sm font-semibold transition-colors ${
-                  currentPage === page
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300'
-                }`}
-              >
-                {page}
-              </button>
-            )
-          ))}
-        </div>
-
-        {/* Next Button */}
-        <button
-          onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage === totalPages}
-          className={`px-3 py-2 rounded-lg flex items-center space-x-1 transition-colors ${
-            currentPage === totalPages
-              ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-              : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-300'
-          }`}
-        >
-          <span className="hidden sm:inline text-sm">Next</span>
-          <FiChevronRight size={16} />
-        </button>
+      <div className="flex items-center gap-1.5">
+        <button type="button" onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1} className={step} aria-label="Previous page"><FiChevronLeft size={18} /></button>
+        {getPageNumbers().map((page, index) => (page === '...'
+          ? <span key={`dots-${index}`} className="px-1 text-ink-500">…</span>
+          : (
+            <button key={page} type="button" onClick={() => onPageChange(page)} aria-current={currentPage === page ? 'page' : undefined}
+              className={`h-10 w-10 rounded-xl text-sm font-semibold transition ${currentPage === page ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{page}</button>
+          )))}
+        <button type="button" onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages} className={step} aria-label="Next page"><FiChevronRight size={18} /></button>
       </div>
-    </div>
+    </nav>
   )
 }
 

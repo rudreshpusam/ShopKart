@@ -1,49 +1,25 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { FiShoppingCart } from 'react-icons/fi'
+import { useSelector } from 'react-redux'
+import { FiShoppingBag } from 'react-icons/fi'
+import { Button, EmptyState } from '../ui'
 
 const EmptyCart = () => {
+  const { categories } = useSelector((state) => state.categories)
+  const popular = (categories || []).filter((c) => !c.parentId).slice(0, 4)
   return (
-    <div className="flex flex-col items-center justify-center py-20">
-      <div className="bg-gray-100 p-8 rounded-full mb-6">
-        <FiShoppingCart size={64} className="text-gray-400" />
-      </div>
-      <h2 className="text-2xl font-bold text-gray-800 mb-2">Your Cart is Empty</h2>
-      <p className="text-gray-500 mb-8 text-center max-w-md">
-        Looks like you haven't added anything to your cart yet. 
-        Browse our products and find something you love!
-      </p>
-      <div className="flex space-x-4">
-        <Link
-          to="/products"
-          className="bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-        >
-          Start Shopping
-        </Link>
-        <Link
-          to="/wishlist"
-          className="border border-blue-600 text-blue-600 px-8 py-3 rounded-lg font-semibold hover:bg-blue-50 transition-colors"
-        >
-          View Wishlist
-        </Link>
-      </div>
-      
-      {/* Suggested Categories */}
-      <div className="mt-12">
-        <h3 className="text-lg font-semibold text-gray-700 mb-4">Popular Categories</h3>
-        <div className="flex space-x-4">
-          {['Electronics', 'Fashion', 'Home', 'Beauty'].map((category) => (
-            <Link
-              key={category}
-              to={`/products?category=${category.toLowerCase()}`}
-              className="bg-white px-6 py-3 rounded-lg shadow-md hover:shadow-lg transition-shadow text-gray-700 font-medium"
-            >
-              {category}
-            </Link>
-          ))}
+    <EmptyState icon={<FiShoppingBag />} title="Your cart is empty" text="Looks like you haven't added anything yet. Browse the store and find something you love.">
+      <Button to="/products">Start shopping</Button>
+      <Button to="/wishlist" variant="secondary">View wishlist</Button>
+      {popular.length > 0 && (
+        <div className="mt-6 w-full">
+          <p className="mb-3 text-sm font-semibold text-ink-700">Popular categories</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {popular.map((c) => <Link key={c.id} to={`/products?category=${c.id}`} className="chip">{c.name}</Link>)}
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </EmptyState>
   )
 }
 

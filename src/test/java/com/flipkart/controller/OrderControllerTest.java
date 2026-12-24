@@ -63,6 +63,26 @@ class OrderControllerTest extends ApiTestSupport {
     }
 
     @Test
+    void addressNeedsATenDigitPhoneAndSixDigitPincode() throws Exception {
+        String token = newCustomer();
+        for (String[] bad : new String[][]{{"98765432101", "560001", "phone"}, {"98765abcde", "560001", "phone"}, {"9876543210", "5600012", "pincode"}}) {
+            mvc.perform(post("/api/users/addresses").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("fullName", "Api Tester", "phone", bad[0], "streetAddress", "1 MG Road",
+                                    "city", "Bengaluru", "state", "Karnataka", "pincode", bad[1], "addressType", "HOME"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors." + bad[2]).isNotEmpty());
+        }
+    }
+
+    @Test
+    void deliveryEstimatesArePublic() throws Exception {
+        mvc.perform(get("/api/public/delivery-estimates")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.STANDARD").isNotEmpty())
+                .andExpect(jsonPath("$.EXPRESS").isNotEmpty())
+                .andExpect(jsonPath("$.SAME_DAY").isNotEmpty());
+    }
+
+    @Test
     void emptyCartCannotBeOrdered() throws Exception {
         String token = newCustomer();
         long addressId = addAddress(token);

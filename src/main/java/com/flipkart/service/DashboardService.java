@@ -80,7 +80,7 @@ public class DashboardService {
         return new ApiResponse(true, "User " + (user.isEnabled() ? "enabled" : "disabled"));
     }
 
-    /** Role is CUSTOMER, SELLER or ADMIN (with or without the ROLE_ prefix). Customers and sellers also keep CUSTOMER; an admin gets ADMIN only. */
+    /** Role is CUSTOMER, SELLER or ADMIN (with or without the ROLE_ prefix). An account has one role; past orders and products stay with it. */
     @Transactional
     public ApiResponse updateUserRole(Long userId, String role) {
         User user = userRepository.findById(userId)
@@ -95,12 +95,7 @@ public class DashboardService {
         }
         Role target = roleRepository.findByName(type)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        Role customer = roleRepository.findByName(Role.RoleType.ROLE_CUSTOMER)
-                .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
         user.getRoles().clear();
-        if (type != Role.RoleType.ROLE_ADMIN) {
-            user.getRoles().add(customer); // customers and sellers can shop; admins only administer
-        }
         user.getRoles().add(target);
         userRepository.save(user);
         return new ApiResponse(true, "Role updated to " + type.name().substring(5));
@@ -159,7 +154,7 @@ public class DashboardService {
                 ? List.of(userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found")))
                 : userRepository.findAll().stream().filter(User::isEnabled).collect(Collectors.toList());
         for (User u : recipients) {
-            emailService.sendSimpleEmail(u.getEmail(), "A message from Flipkart Clone", message);
+            emailService.sendSimpleEmail(u.getEmail(), "A message from Shopkart", message);
         }
         return new ApiResponse(true, "Notification queued for " + recipients.size() + " user(s)");
     }

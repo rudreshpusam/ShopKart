@@ -4,9 +4,12 @@ import productService from '../../services/productService'
 import categoryService from '../../services/categoryService'
 import { errorMessage } from '../../services/api'
 import Modal, { field } from '../../components/Admin/Modal'
+import { StatCard } from '../../components/Admin/DashboardStats'
+import ProductImage from '../../components/ui/ProductImage'
 import Pagination from '../../components/Common/Pagination'
 import { formatCurrency } from '../../utils/formatters'
 import { FiPlus, FiEdit2, FiTrash2, FiRotateCcw, FiSearch } from 'react-icons/fi'
+import { Badge, PageHeader } from '../../components/ui'
 import toast from 'react-hot-toast'
 
 const empty = {
@@ -87,10 +90,10 @@ const ProductForm = ({ initial, categories, onSaved, onCancel }) => {
       <label>Warranty<input name="warranty" value={form.warranty} onChange={set} className={field} placeholder="1 year manufacturer warranty" /></label>
       <label className="flex items-center gap-2"><input type="checkbox" name="isReturnable" checked={form.isReturnable} onChange={set} /> Returnable</label>
       <label>Return window (days)<input type="number" min="0" name="returnDays" value={form.returnDays} onChange={set} disabled={!form.isReturnable} className={field} /></label>
-      {form.imageUrl && <img src={form.imageUrl} alt="" className="h-24 object-contain md:col-span-2" />}
+      {form.imageUrl && <img src={form.imageUrl} alt="" className="h-24 rounded-xl object-contain md:col-span-2" />}
       <div className="md:col-span-2 flex justify-end gap-3 pt-2">
-        <button type="button" onClick={onCancel} className="px-4 py-2 border rounded-lg">Cancel</button>
-        <button type="submit" disabled={saving} className="px-6 py-2 bg-blue-600 text-white rounded-lg disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button>
+        <button type="button" onClick={onCancel} className="btn btn-secondary">Cancel</button>
+        <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving…' : 'Save'}</button>
       </div>
     </form>
   )
@@ -113,8 +116,8 @@ const StockEditor = ({ product, onDone }) => {
   return (
     <form onSubmit={apply} className="space-y-3 text-sm">
       <p>Current stock: <span className="font-bold">{product.stockQuantity}</span></p>
-      <input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="e.g. 10 to add, -3 to remove" className={field} autoFocus />
-      <button type="submit" className="w-full bg-blue-600 text-white py-2 rounded-lg">Apply</button>
+      <input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} aria-label="Stock change" placeholder="e.g. 10 to add, -3 to remove" className={field} autoFocus />
+      <button type="submit" className="btn btn-primary w-full">Apply</button>
     </form>
   )
 }
@@ -128,6 +131,7 @@ const AdminProducts = ({ seller = false }) => {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(null) // null | 'new' | product
   const [stockFor, setStockFor] = useState(null)
+  const [listings, setListings] = useState(null) // a seller's full list, for the headline numbers
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -135,7 +139,9 @@ const AdminProducts = ({ seller = false }) => {
     try {
       if (seller) {
         // Sellers get their whole list at once; search and page it here
-        const mine = (await productService.getMyProducts())
+        const all = await productService.getMyProducts()
+        setListings(all)
+        const mine = all
           .filter((p) => !search || p.name.toLowerCase().includes(search.toLowerCase()))
           .sort((a, b) => b.id - a.id)
         setData({ content: mine.slice(page * 20, page * 20 + 20), totalPages: Math.max(1, Math.ceil(mine.length / 20)), totalElements: mine.length })
@@ -175,51 +181,65 @@ const AdminProducts = ({ seller = false }) => {
     }
   }
 
+  const active = (listings || []).filter((p) => p.available)
+  const units = active.reduce((sum, p) => sum + p.stockQuantity, 0)
+  const stockValue = active.reduce((sum, p) => sum + p.stockQuantity * Number(p.discountedPrice || p.price), 0)
+
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 className="text-3xl font-bold">{seller ? 'My Products' : 'Products'} <span className="text-lg text-gray-400">({data.totalElements})</span></h1>
-        <div className="flex gap-2">
-          <form onSubmit={(e) => { e.preventDefault(); setPage(0); setSearch(keyword.trim()) }} className="relative">
-            <FiSearch className="absolute left-3 top-3 text-gray-400" />
-            <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Search by name" className="pl-9 pr-3 py-2 border rounded-lg" />
-          </form>
-          <button onClick={() => setEditing('new')} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg"><FiPlus /> Add Product</button>
-        </div>
-      </div>
+      <PageHeader title={seller ? 'Seller dashboard' : 'Products'} count={seller ? undefined : data.totalElements}
+        subtitle={seller ? 'Products you add here appear in the store straight away. Click a stock number to restock.' : 'Click a stock number to restock.'}
+        actions={(
+          <>
+            <form onSubmit={(e) => { e.preventDefault(); setPage(0); setSearch(keyword.trim()) }} className="relative">
+              <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" aria-hidden="true" />
+              <input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Search by name" aria-label="Search products" className="input pl-10" />
+            </form>
+            <button type="button" onClick={() => setEditing('new')} className="btn btn-primary"><FiPlus /> Add product</button>
+          </>
+        )} />
 
-      <div className="bg-white rounded-lg shadow-md overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-500">
-            <tr><th className="p-3">Product</th><th className="p-3">Category</th><th className="p-3 text-right">Price</th><th className="p-3 text-right">Stock</th><th className="p-3">Status</th><th className="p-3 text-right">Actions</th></tr>
+      {seller && listings && (
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <StatCard title="Active listings" value={active.length} sub={`${listings.length - active.length} inactive`} />
+          <StatCard title="Units in stock" value={units.toLocaleString('en-IN')} sub="across active listings" />
+          <StatCard title="Low stock" value={active.filter((p) => p.stockQuantity < 5).length} sub="fewer than 5 left" />
+          <StatCard title="Stock value" value={formatCurrency(stockValue)} sub="at selling price" />
+        </div>
+      )}
+
+      <div className="card overflow-x-auto">
+        <table className="data-table">
+          <thead>
+            <tr><th>Product</th><th>Category</th><th className="text-right">Price</th><th className="text-right">Stock</th><th>Status</th><th className="text-right">Actions</th></tr>
           </thead>
-          <tbody className="divide-y">
-            {loading ? <tr><td colSpan={6} className="p-6 text-center text-gray-400">Loading…</td></tr>
-              : data.content.length === 0 ? <tr><td colSpan={6} className="p-6 text-center text-gray-400">No products found.</td></tr>
+          <tbody>
+            {loading ? <tr><td colSpan={6} className="!py-14 text-center text-ink-500">Loading…</td></tr>
+              : data.content.length === 0 ? <tr><td colSpan={6} className="!py-14 text-center text-ink-500">No products found.</td></tr>
               : data.content.map((p) => (
-                <tr key={p.id} className={p.available ? '' : 'bg-gray-50 text-gray-400'}>
-                  <td className="p-3">
+                <tr key={p.id} className={p.available ? '' : 'bg-ink-50 text-ink-500'}>
+                  <td>
                     <div className="flex items-center gap-3">
-                      <img src={p.imageUrl || 'https://placehold.co/40x40?text=No+Image'} alt="" className="w-10 h-10 object-cover rounded" />
-                      <div><p className="font-medium">{p.name}</p><p className="text-xs text-gray-400">{p.brand} {p.sku ? `· ${p.sku}` : ''}</p></div>
+                      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl"><ProductImage src={p.imageUrl} name={p.name} category={p.categoryName} /></span>
+                      <div><p className="font-semibold text-ink-900">{p.name}</p><p className="text-xs text-ink-500">{p.brand} {p.sku ? `· ${p.sku}` : ''}</p></div>
                     </div>
                   </td>
-                  <td className="p-3">{p.categoryName}</td>
-                  <td className="p-3 text-right">
+                  <td>{p.categoryName}</td>
+                  <td className="text-right">
                     {formatCurrency(p.discountedPrice || p.price)}
-                    {p.discountedPrice && <div className="text-xs line-through text-gray-400">{formatCurrency(p.price)}</div>}
+                    {p.discountedPrice && <div className="text-xs line-through text-ink-500">{formatCurrency(p.price)}</div>}
                   </td>
-                  <td className="p-3 text-right">
-                    <button onClick={() => setStockFor(p)} className={`underline decoration-dotted ${p.stockQuantity < 5 ? 'text-red-600 font-semibold' : ''}`}>{p.stockQuantity}</button>
+                  <td className="text-right">
+                    <button onClick={() => setStockFor(p)} className={`rounded px-1 font-medium underline decoration-dotted underline-offset-4 ${p.stockQuantity < 5 ? 'text-red-700 font-semibold' : ''}`}>{p.stockQuantity}</button>
                   </td>
-                  <td className="p-3">{p.available
-                    ? <span className="px-2 py-1 rounded-full text-xs bg-green-100 text-green-700">Active</span>
-                    : <span className="px-2 py-1 rounded-full text-xs bg-gray-200 text-gray-600">Inactive</span>}</td>
-                  <td className="p-3 text-right whitespace-nowrap">
-                    <button onClick={() => setEditing(p)} className="p-2 text-blue-600 hover:bg-blue-50 rounded" aria-label="Edit"><FiEdit2 /></button>
+                  <td>{p.available
+                    ? <Badge tone="success">Active</Badge>
+                    : <Badge>Inactive</Badge>}</td>
+                  <td className="text-right whitespace-nowrap">
+                    <button onClick={() => setEditing(p)} className="icon-btn hover:!bg-brand-50 hover:!text-brand-700" aria-label="Edit"><FiEdit2 /></button>
                     {p.available
-                      ? <button onClick={() => remove(p)} className="p-2 text-red-600 hover:bg-red-50 rounded" aria-label="Deactivate"><FiTrash2 /></button>
-                      : <button onClick={() => restore(p)} className="p-2 text-green-600 hover:bg-green-50 rounded" aria-label="Restore"><FiRotateCcw /></button>}
+                      ? <button onClick={() => remove(p)} className="icon-btn hover:!bg-red-50 hover:!text-red-700" aria-label="Deactivate"><FiTrash2 /></button>
+                      : <button onClick={() => restore(p)} className="icon-btn hover:!bg-emerald-50 hover:!text-emerald-700" aria-label="Restore"><FiRotateCcw /></button>}
                   </td>
                 </tr>
               ))}

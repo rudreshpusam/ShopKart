@@ -49,7 +49,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
            "(:minRating IS NULL OR p.averageRating >= :minRating) AND " +
            "(:categoryId IS NULL OR c.id = :categoryId OR pc.id = :categoryId) AND " +
            "(:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
-           "  OR LOWER(p.brand) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+           "  OR LOWER(p.brand) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "  OR LOWER(c.name) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "  OR LOWER(pc.name) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     List<Product> filterProducts(@Param("minPrice") BigDecimal minPrice,
                                 @Param("maxPrice") BigDecimal maxPrice,
                                 @Param("brand") String brand,

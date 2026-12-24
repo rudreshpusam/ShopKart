@@ -3,6 +3,8 @@ import { FiPlus, FiEdit2, FiTrash2, FiCheck } from 'react-icons/fi'
 import userService from '../../services/userService'
 import toast from 'react-hot-toast'
 import { errorMessage } from '../../services/api'
+import { Badge, Button, Field } from '../ui'
+import { PhoneInput, PincodeInput } from '../ui/DigitsInput'
 
 const AddressForm = ({ selectedAddress, onSelectAddress }) => {
   const [addresses, setAddresses] = useState([])
@@ -94,196 +96,76 @@ const AddressForm = ({ selectedAddress, onSelectAddress }) => {
     })
   }
 
-  if (loading) {
+  const text = (name, label, props = {}) => {
+    const { className, ...rest } = props
     return (
-      <div className="bg-white rounded-lg shadow-md p-6 animate-pulse">
-        <div className="h-6 bg-gray-200 rounded w-1/4 mb-4"></div>
-        <div className="space-y-3">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-20 bg-gray-200 rounded"></div>
-          ))}
-        </div>
-      </div>
+      <Field label={label} className={className}>
+        <input type="text" value={formData[name] || ''} onChange={(e) => setFormData({ ...formData, [name]: e.target.value })} className="input" {...rest} />
+      </Field>
     )
   }
 
+  if (loading) {
+    return <div className="space-y-3" role="status" aria-label="Loading addresses">{[1, 2].map((i) => <div key={i} className="skeleton h-28" />)}</div>
+  }
+
   return (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h3 className="text-xl font-bold text-gray-800">Delivery Address</h3>
-        <button
-          onClick={() => { setShowForm(!showForm); resetForm(); setEditingId(null) }}
-          className="flex items-center text-blue-600 hover:text-blue-800 font-semibold"
-        >
-          <FiPlus className="mr-1" /> Add New
-        </button>
+    <div>
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <h2 className="text-lg font-bold sm:text-xl">Delivery address</h2>
+        {!showForm && <Button variant="soft" size="sm" onClick={() => { setShowForm(true); resetForm(); setEditingId(null) }} icon={<FiPlus />}>Add new</Button>}
       </div>
 
-      {/* Address Form */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="mb-6 p-4 border border-blue-200 rounded-lg bg-blue-50">
-          <h4 className="font-semibold mb-4">
-            {editingId ? 'Edit Address' : 'New Address'}
-          </h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
-              <input
-                type="text"
-                value={formData.fullName}
-                onChange={(e) => setFormData({...formData, fullName: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Phone *</label>
-              <input
-                type="text"
-                value={formData.phone}
-                onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                required
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Street Address *</label>
-              <input
-                type="text"
-                value={formData.streetAddress}
-                onChange={(e) => setFormData({...formData, streetAddress: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">City *</label>
-              <input
-                type="text"
-                value={formData.city}
-                onChange={(e) => setFormData({...formData, city: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">State *</label>
-              <input
-                type="text"
-                value={formData.state}
-                onChange={(e) => setFormData({...formData, state: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Pincode *</label>
-              <input
-                type="text"
-                value={formData.pincode}
-                onChange={(e) => setFormData({...formData, pincode: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-                maxLength="6"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Landmark (Optional)</label>
-              <input
-                type="text"
-                value={formData.landmark}
-                onChange={(e) => setFormData({...formData, landmark: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Address Type</label>
-              <select
-                value={formData.addressType}
-                onChange={(e) => setFormData({...formData, addressType: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
-              >
-                <option value="HOME">Home</option>
-                <option value="WORK">Work</option>
-                <option value="OTHER">Other</option>
+        <form onSubmit={handleSubmit} className="mb-6 rounded-2xl border border-ink-200 bg-ink-50 p-4 sm:p-5">
+          <h3 className="mb-4 font-bold">{editingId ? 'Edit address' : 'New address'}</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text('fullName', 'Full name *', { required: true, autoComplete: 'name' })}
+            <Field label="Phone *"><PhoneInput value={formData.phone || ''} onChange={(phone) => setFormData({ ...formData, phone })} required /></Field>
+            {text('streetAddress', 'Street address *', { required: true, autoComplete: 'street-address', className: 'sm:col-span-2' })}
+            {text('city', 'City *', { required: true, autoComplete: 'address-level2' })}
+            {text('state', 'State *', { required: true, autoComplete: 'address-level1' })}
+            <Field label="Pincode *"><PincodeInput value={formData.pincode || ''} onChange={(pincode) => setFormData({ ...formData, pincode })} required /></Field>
+            {text('landmark', 'Landmark (optional)')}
+            <Field label="Address type">
+              <select value={formData.addressType} onChange={(e) => setFormData({ ...formData, addressType: e.target.value })} className="input">
+                <option value="HOME">Home</option><option value="WORK">Work</option><option value="OTHER">Other</option>
               </select>
-            </div>
+            </Field>
           </div>
-          <div className="flex justify-end space-x-3 mt-4">
-            <button
-              type="button"
-              onClick={() => { setShowForm(false); resetForm() }}
-              className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              {editingId ? 'Update' : 'Save'} Address
-            </button>
+          <div className="mt-5 flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => { setShowForm(false); setEditingId(null); resetForm() }}>Cancel</Button>
+            <Button type="submit">{editingId ? 'Update' : 'Save'} address</Button>
           </div>
         </form>
       )}
 
-      {/* Address List */}
       <div className="space-y-3">
-        {addresses.map((address) => (
-          <div
-            key={address.id}
-            className={`p-4 border-2 rounded-lg cursor-pointer transition-colors ${
-              selectedAddress?.id === address.id
-                ? 'border-blue-500 bg-blue-50'
-                : 'border-gray-200 hover:border-blue-300'
-            }`}
-            onClick={() => onSelectAddress(address)}
-          >
-            <div className="flex justify-between">
-              <div className="flex-1">
-                <div className="flex items-center space-x-2 mb-1">
-                  <span className="font-semibold text-gray-800">{address.fullName}</span>
-                  <span className="text-xs bg-gray-200 px-2 py-0.5 rounded">{address.addressType}</span>
-                  {address.isDefault && (
-                    <span className="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded">Default</span>
-                  )}
+        {addresses.map((address) => {
+          const selected = selectedAddress?.id === address.id
+          return (
+            <div key={address.id} className={`relative flex items-start gap-4 rounded-2xl border-2 p-4 transition ${selected ? 'border-brand-600 bg-brand-50/60' : 'border-ink-100 hover:border-ink-300'}`}>
+              <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300'}`}>{selected && <FiCheck size={12} strokeWidth={3} />}</span>
+              <div className="min-w-0 flex-1 text-sm text-ink-600">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <button type="button" aria-pressed={selected} onClick={() => onSelectAddress(address)} className="font-semibold text-ink-900 after:absolute after:inset-0 after:rounded-2xl after:content-['']">{address.fullName}</button>
+                  <Badge>{address.addressType}</Badge>
+                  {address.isDefault && <Badge tone="success">Default</Badge>}
                 </div>
-                <p className="text-gray-600 text-sm">{address.streetAddress}</p>
-                <p className="text-gray-600 text-sm">
-                  {address.city}, {address.state} - {address.pincode}
-                </p>
-                {address.landmark && (
-                  <p className="text-gray-500 text-sm">Landmark: {address.landmark}</p>
-                )}
-                <p className="text-gray-600 text-sm mt-1">Phone: {address.phone}</p>
+                <p>{address.streetAddress}{address.landmark ? `, near ${address.landmark}` : ''}</p>
+                <p>{address.city}, {address.state} - {address.pincode}</p>
+                <p className="mt-1">Phone: {address.phone}</p>
               </div>
-              <div className="flex items-start space-x-2 ml-4">
-                {selectedAddress?.id === address.id && (
-                  <FiCheck className="text-blue-600" size={20} />
-                )}
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleEdit(address) }}
-                  className="text-gray-400 hover:text-blue-600"
-                >
-                  <FiEdit2 size={16} />
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleDelete(address.id) }}
-                  className="text-gray-400 hover:text-red-600"
-                >
-                  <FiTrash2 size={16} />
-                </button>
+              <div className="relative z-10 -mr-2 -mt-2 flex">
+                <button type="button" onClick={() => handleEdit(address)} className="icon-btn" aria-label={`Edit address of ${address.fullName}`}><FiEdit2 size={16} /></button>
+                <button type="button" onClick={() => handleDelete(address.id)} className="icon-btn hover:!bg-red-50 hover:!text-red-700" aria-label={`Delete address of ${address.fullName}`}><FiTrash2 size={16} /></button>
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
-      {addresses.length === 0 && !showForm && (
-        <div className="text-center py-8 text-gray-500">
-          <p>No addresses found. Please add a delivery address.</p>
-        </div>
-      )}
+      {addresses.length === 0 && !showForm && <p className="rounded-2xl border border-dashed border-ink-300 py-10 text-center text-sm text-ink-500">No saved addresses yet. Add one to continue.</p>}
     </div>
   )
 }

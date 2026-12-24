@@ -4,7 +4,12 @@ import com.flipkart.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.flipkart.model.Role;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -60,7 +65,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 // Invoices may be downloaded by the order's customer or by an admin (checked in OrderService)
                 .requestMatchers(HttpMethod.GET, "/api/orders/invoice/**").authenticated()
-                // Shopping is for customers only: admin accounts do admin work only
+                // Any customer or seller may close their own account
+                .requestMatchers("/api/users/account").hasAnyRole("CUSTOMER", "SELLER")
+                // Shopping is for customers only: sellers and admins do their own work
                 .requestMatchers(
                     "/api/cart/**",
                     "/api/wishlist/**",
@@ -69,7 +76,6 @@ public class SecurityConfig {
                     "/api/payments/user",
                     "/api/payments/order/**",
                     "/api/users/addresses/**",
-                    "/api/users/account",
                     "/api/reviews/user"
                 ).access(shopperOnly())
                 .requestMatchers(HttpMethod.POST, "/api/reviews/**").access(shopperOnly())
@@ -87,8 +93,11 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, e) -> {
                     res.setStatus(403);
                     res.setContentType("application/json");
-                    res.getWriter().write("{\"status\":403,\"message\":\"You do not have permission to do this. "
-                        + "Admin accounts can only use the admin panel.\"}");
+                    var auth = SecurityContextHolder.getContext().getAuthentication();
+                    boolean customer = auth != null && mainRole(auth) == Role.RoleType.ROLE_CUSTOMER;
+                    res.getWriter().write("{\"status\":403,\"message\":\"" + (customer
+                        ? "You do not have permission to do this."
+                        : "Seller and admin accounts cannot shop. Please use a customer account.") + "\"}");
                 }))
 
             .sessionManagement(session -> session
@@ -100,14 +109,16 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** Logged-in users who are not admins (customers and sellers). */
+    private static Role.RoleType mainRole(Authentication auth) {
+        return Role.RoleType.mainOf(auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+    }
+
+    /** Logged-in customers, not sellers or admins. */
     private static AuthorizationManager<RequestAuthorizationContext> shopperOnly() {
         return (authentication, context) -> {
             var auth = authentication.get();
             boolean loggedIn = auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
-            boolean admin = loggedIn && auth.getAuthorities().stream()
-                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-            return new AuthorizationDecision(loggedIn && !admin);
+            return new AuthorizationDecision(loggedIn && mainRole(auth) == Role.RoleType.ROLE_CUSTOMER);
         };
     }
 
@@ -116,6 +127,9 @@ public class SecurityConfig {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
         authProvider.setUserDetailsService(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
+        // Check "disabled" after the password, so a wrong password never tells whether an account exists
+        authProvider.setPreAuthenticationChecks(user -> { });
+        authProvider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
         return authProvider;
     }
 
